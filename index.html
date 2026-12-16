@@ -613,34 +613,42 @@
       showToast(res.message); if (res.status === "ok") loadApplications();
     }
 
-    // 紀念日備忘錄（有抬頭、初一與十五分開標示、純查閱不建檔）
-  function getLunarInfo(dateObj) {
-  try {
-    const fmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "numeric", day: "numeric" });
-    const parts = fmt.formatToParts(dateObj);
-    const mRaw = parts.find(p => p.type === "month")?.value || "";
-    const dRaw = parts.find(p => p.type === "day")?.value || "";
+	function getLunarInfo(dateObj) {
+      try {
+        const fmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "numeric", day: "numeric" });
+        const parts = fmt.formatToParts(dateObj);
+        const mRaw = parts.find(p => p.type === "month")?.value || "";
+        const dRaw = parts.find(p => p.type === "day")?.value || "";
 
-    const isLeap = mRaw.includes("bis");
-    const mNum = parseInt(mRaw.replace(/\D/g, ""), 10);
-    const monthLabel = !isNaN(mNum) ? `${isLeap ? "閏" : ""}${mNum}月` : mRaw;
+        const isLeap = mRaw.includes("bis") || mRaw.includes("閏");
+        const mNum = parseInt(mRaw.replace(/\D/g, ""), 10);
+        const monthLabel = !isNaN(mNum) ? `${isLeap ? "閏" : ""}${mNum}月` : mRaw;
 
-    const dNum = parseInt(dRaw.replace(/\D/g, ""), 10);
-    const cnNums = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
-    let dayLabel = dRaw;
-    if (!isNaN(dNum)) {
-      if (dNum <= 10) dayLabel = "初" + cnNums[dNum];
-      else if (dNum < 20) dayLabel = "十" + cnNums[dNum - 10];
-      else if (dNum === 20) dayLabel = "二十";
-      else if (dNum < 30) dayLabel = "廿" + cnNums[dNum - 20];
-      else dayLabel = "三十";
+        const dNum = parseInt(dRaw.replace(/\D/g, ""), 10);
+        const cnNums = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+        let dayLabel = dRaw;
+        if (!isNaN(dNum)) {
+          if (dNum <= 10) dayLabel = "初" + cnNums[dNum];
+          else if (dNum < 20) dayLabel = "十" + cnNums[dNum - 10];
+          else if (dNum === 20) dayLabel = "二十";
+          else if (dNum < 30) dayLabel = "廿" + cnNums[dNum - 20];
+          else dayLabel = "三十";
+        }
+
+        return { monthNum: mNum, dayNum: dNum, isLeap, is1: dNum === 1, is15: dNum === 15, text: `${monthLabel}${dayLabel}` };
+      } catch (e) {
+        return { monthNum: 0, dayNum: 0, isLeap: false, is1: false, is15: false, text: "" };
+      }
+    }
+   // 依農曆比對紀念日（若為閏月則不顯示）
+    function getMemorialsForLunar(lunar) {
+      if (lunar.isLeap || !lunar.monthNum || !lunar.dayNum) return [];
+      return memorials.filter(m => {
+        const parts = String(m.date || "").split(/[-/]/).map(n => parseInt(n, 10));
+        return parts.length >= 2 && parts[0] === lunar.monthNum && parts[1] === lunar.dayNum;
+      });
     }
 
-    return { is1: dNum === 1, is15: dNum === 15, text: `${monthLabel}${dayLabel}` };
-  } catch (e) {
-    return { is1: false, is15: false, text: "" };
-  }
-}
     async function loadMemorials() {
       const res = await callGas({ action: "getMemorials" }, "讀取紀念日資料...");
       if (res.status === "ok") { memorials = res.memorials || []; renderMemorial(); }
@@ -658,16 +666,20 @@
       const daysInMonth = new Date(calYear, calMonth, 0).getDate();
       let cells = ["日","一","二","三","四","五","六"].map(w => `<div class="cal-head">${w}</div>`).join("");
       for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+
+      const monthMems = [];
       for (let d = 1; d <= daysInMonth; d++) {
         const dateStr = `${calYear}-${String(calMonth).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
-        const hasMem = memorials.some(m => m.date === dateStr);
         const lunar = getLunarInfo(new Date(calYear, calMonth - 1, d));
+        const dayHits = getMemorialsForLunar(lunar);
+        dayHits.forEach(m => monthMems.push({ solar: `${calMonth}/${d}`, lunarText: lunar.text, title: m.title, note: m.note }));
+
         const isSel = selectedCalDate === dateStr;
         cells += `
           <div class="cal-cell ${isSel?'selected':''}" onclick="selectedCalDate='${dateStr}'; renderMemorial();">
             <div>${d}</div>
             <div class="dots">
-              ${hasMem ? `<span class="dot-red"></span>` : ""}
+              ${dayHits.length ? `<span class="dot-red"></span>` : ""}
               ${(lunar.is1 || lunar.is15) ? `<span class="dot-blue"></span>` : ""}
             </div>
           </div>`;
@@ -675,9 +687,7 @@
 
       const [sy, sm, sd] = selectedCalDate.split("-").map(Number);
       const selLunar = getLunarInfo(new Date(sy, sm - 1, sd));
-      const dayMems = memorials.filter(m => m.date === selectedCalDate);
-      const monthPrefix = `${calYear}-${String(calMonth).padStart(2,"0")}`;
-      const monthMems = memorials.filter(m => m.date.startsWith(monthPrefix));
+      const dayMems = getMemorialsForLunar(selLunar);
 
       document.getElementById("app").innerHTML = `
         <h2>紀念日備忘錄</h2>
@@ -705,14 +715,12 @@
         </div>
         <div class="glass-card">
           <h3>本月重要日子一覽</h3>
-          ${monthMems.length ? monthMems.map(m => {
-            const [my, mm, md] = m.date.split("-").map(Number);
-            return `<div style="padding:6px 0; border-top:1px solid rgba(255,255,255,0.5);">
-              <span style="font-weight:700; color:#0D47A1;">${mm}/${md}</span>
+          ${monthMems.length ? monthMems.map(m => `
+            <div style="padding:6px 0; border-top:1px solid rgba(255,255,255,0.5);">
+              <span style="font-weight:700; color:#0D47A1;">${m.solar}（農曆${esc(m.lunarText)}）</span>
               <span style="font-weight:700; color:#C62828;"> ${esc(m.title)}</span>
               ${m.note ? `<span class="sub"> - ${esc(m.note)}</span>` : ""}
-            </div>`;
-          }).join("") : `<div class="sub">本月尚無登錄重要日子。</div>`}
+            </div>`).join("") : `<div class="sub">本月尚無重要紀念日。</div>`}
         </div>`;
     }
 
