@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="台南區資訊園地">
+  <title>台南區資訊園地</title>
+  <link id="app-icon" rel="icon" type="image/png">
+  <link id="apple-icon" rel="apple-touch-icon">
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; color: #1e293b;
+      background: linear-gradient(180deg, #90CAF9 0%, #D6EEFF 55%, #F2FAFF 100%);
+      overflow-x: hidden;
+    }
+    .cloud { position: fixed; border-radius: 50%; background: rgba(255,255,255,0.65); pointer-events: none; z-index: 0; }
+    .c1 { width: 170px; height: 170px; top: 5%; right: -20px; }
+    .c2 { width: 120px; height: 120px; top: 9%; right: 85px; }
+    .c3 { width: 150px; height: 150px; top: 38%; left: -30px; }
+    .c4 { width: 110px; height: 110px; top: 42%; left: 65px; }
+    .c5 { width: 180px; height: 180px; bottom: 5%; right: 10px; }
+
+    .app-shell { position: relative; z-index: 1; max-width: 500px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;
+      background: rgba(255,255,255,0.45); backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.7); position: sticky; top: 0; z-index: 10;
+    }
+    .menu-btn { background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px 8px; color: #0D47A1; }
+    .topbar-title { font-size: 19px; font-weight: 700; color: #0D47A1; }
+    .content { padding: 16px; flex: 1; }
+
+    .glass-card {
+      background: rgba(255,255,255,0.48); backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255,255,255,0.85); border-radius: 20px;
+      padding: 16px; margin-bottom: 12px; box-shadow: 0 4px 16px rgba(13,71,161,0.06);
+    }
+    .glass-card.clickable { cursor: pointer; transition: transform 0.2s; }
+    .glass-card.clickable:active { transform: scale(0.98); }
+
+    /* 果凍式浮動標籤輸入框（點進去標籤跑到左上角） */
+    .jelly-field { position: relative; margin-bottom: 12px; }
+    .jelly-field input {
+      width: 100%; padding: 15px 18px 11px 18px; font-size: 15px;
+      border-radius: 24px; border: 1.5px solid rgba(255,255,255,0.9);
+      background: rgba(255,255,255,0.58); outline: none;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s, border-color 0.25s;
+    }
+    .jelly-field input:focus { transform: scale(1.02); background: rgba(255,255,255,0.88); border-color: #1E88E5; }
+    .jelly-field label {
+      position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
+      font-size: 15px; color: #546E7A; pointer-events: none;
+      transition: all 0.2s ease; padding: 0 6px; border-radius: 6px;
+    }
+    .jelly-field input:focus + label,
+    .jelly-field input:not(:placeholder-shown) + label {
+      top: 0; left: 16px; transform: translateY(-50%) scale(0.82);
+      color: #1565C0; font-weight: 700; background: rgba(255,255,255,0.92);
+    }
+
+    .jelly-input {
+      width: 100%; padding: 13px 18px; margin-bottom: 12px; font-size: 15px;
+      border-radius: 24px; border: 1.5px solid rgba(255,255,255,0.9);
+      background: rgba(255,255,255,0.58); outline: none;
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s, border-color 0.25s;
+    }
+    .jelly-input:focus { transform: scale(1.02); background: rgba(255,255,255,0.88); border-color: #1E88E5; }
+
+    .check-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px 6px; font-size: 14px; color: #1e293b; cursor: pointer; }
+    .check-row input { width: 17px; height: 17px; accent-color: #1976D2; }
+
+    .btn {
+      width: 100%; padding: 13px; border-radius: 24px; border: none; font-size: 15px; font-weight: 700;
+      background: #1976D2; color: #fff; cursor: pointer; transition: transform 0.2s, opacity 0.2s;
+    }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn-outline {
+      padding: 10px 16px; border-radius: 20px; border: 1.5px solid #C62828;
+      background: rgba(255,255,255,0.6); color: #C62828; font-weight: 700; cursor: pointer;
+    }
+    .btn-small { padding: 8px 14px; border-radius: 16px; border: none; background: #1976D2; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn-text { background: none; border: none; color: #1565C0; font-weight: 600; cursor: pointer; padding: 6px; }
+
+    /* 右側滑動導航欄 */
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 20; display: none; }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 270px; z-index: 30;
+      background: #EAF6FF; padding: 20px 14px; box-shadow: -4px 0 20px rgba(0,0,0,0.12);
+      transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-item { padding: 12px 16px; border-radius: 20px; margin-bottom: 6px; cursor: pointer; font-weight: 600; color: #1e293b; }
+    .drawer-item.active { background: #BBDEFB; color: #0D47A1; }
+
+    .grid-row { display: flex; align-items: center; gap: 6px; }
+    .col-name { flex: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .col-val { flex: 1; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab-btn { flex: 1; padding: 10px; border-radius: 20px; border: 1.5px solid #fff; background: rgba(255,255,255,0.45); font-weight: 700; color: #0D47A1; cursor: pointer; }
+    .tab-btn.active { background: #1976D2; color: #fff; border-color: #1976D2; }
+
+    /* 月曆樣式 */
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-head { font-size: 12px; font-weight: 700; color: #546E7A; padding: 6px 0; }
+    .cal-cell {
+      padding: 6px 2px; border-radius: 12px; cursor: pointer; min-height: 44px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.35);
+    }
+    .cal-cell.selected { background: #1976D2; color: #fff; font-weight: 700; }
+    .dots { display: flex; gap: 3px; margin-top: 2px; height: 7px; }
+    .dot-red { width: 6px; height: 6px; border-radius: 50%; background: #E53935; }
+    .dot-blue { width: 6px; height: 6px; border-radius: 50%; background: #1E88E5; }
+    .cal-cell.selected .dot-blue { background: #BBDEFB; }
+
+    /* 全域轉圈等待遮罩 */
+    .loader-overlay {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.28); backdrop-filter: blur(3px);
+      z-index: 60; display: none; align-items: center; justify-content: center;
+    }
+    .loader-overlay.show { display: flex; }
+    .loader-box {
+      background: rgba(255,255,255,0.92); padding: 20px 28px; border-radius: 20px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15); font-weight: 700; color: #0D47A1;
+    }
+    .spinner {
+      width: 34px; height: 34px; border: 4px solid #BBDEFB; border-top-color: #1976D2;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.85); color: #fff; padding: 10px 20px; border-radius: 24px;
+      font-size: 14px; z-index: 70; display: none;
+    }
+    h2, h3 { margin: 0 0 8px 0; color: #0D47A1; }
+    .sub { font-size: 13px; color: #455A64; }
+  </style>
+</head>
+<body>
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="cloud c4"></div><div class="cloud c5"></div>
+  <div class="drawer-backdrop" id="backdrop" onclick="toggleDrawer(false)"></div>
+  <div class="drawer" id="drawer"></div>
+
+  <div class="loader-overlay" id="loader">
+    <div class="loader-box">
+      <div class="spinner"></div>
+      <div id="loader-text">連線處理中，請稍候...</div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <div class="topbar" id="topbar" style="display:none;">
+      <div class="topbar-title">台南區資訊園地</div>
+      <button class="menu-btn" onclick="toggleDrawer(true)">☰</button>
+    </div>
+    <div class="content" id="app"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function generateYellowIcon() {
+      const cv = document.createElement("canvas");
+      cv.width = 180; cv.height = 180;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#FDD835";
+      ctx.fillRect(0, 0, 180, 180);
+      ctx.fillStyle = "#1A237E";
+      ctx.font = "bold 72px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("忠義", 90, 94);
+      const url = cv.toDataURL("image/png");
+      document.getElementById("app-icon").href = url;
+      document.getElementById("apple-icon").href = url;
+    })();
+
+    let currentUser = null;
+    let currentPage = "login";
+    let pageHistory = [];
+    let courses = [];
+    let selectedCourse = null;
+    let createFields = ["乾道", "坤道"];
+
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth() + 1;
+    let selectedCalDate = new Date().toISOString().slice(0, 10);
+    let memorials = [];
+
+    let guardTab = "register";
+    let guardLogs = [];
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function jellyField(id, label, type = "text", value = "") {
+      return `<div class="jelly-field"><input id="${id}" type="${type}" placeholder=" " value="${esc(value)}"><label for="${id}">${esc(label)}</label></div>`;
+    }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg; t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 2600);
+    }
+
+	   // ★ 換成你在 Apps Script 部署拿到的網址
+	const GAS_URL = "https://script.google.com/macros/s/AKfycbyzW7Ff60bjw_9PhA7UxnwbdqvRu17IBwYZtgc1QX4JTGxvE6HtJjI4Y-fb8Q6sD4ah/exec";
+
+	let activeCalls = 0;
+	async function callGas(payload, loadingText) {
+	  activeCalls++;
+	  document.getElementById("loader-text").textContent = loadingText || "資料處理中，請稍候...";
+	  document.getElementById("loader").classList.add("show");
+	  try {
+		const res = await fetch(GAS_URL, {
+		  method: "POST",
+		  body: JSON.stringify(payload)
+		});
+		return await res.json();
+	  } catch (err) {
+		return { status: "error", message: "連線異常：" + err.message };
+	  } finally {
+		activeCalls = Math.max(0, activeCalls - 1);
+		if (activeCalls === 0) document.getElementById("loader").classList.remove("show");
+	  }
+	}
+
+    function toggleDrawer(open) {
+      document.getElementById("drawer").classList.toggle("open", open);
+      document.getElementById("backdrop").classList.toggle("open", open);
+    }
+
+    function renderDrawer() {
+      if (!currentUser) return;
+      const isAdmin = currentUser.role === "admin";
+      document.getElementById("drawer").innerHTML = `
+        <h3 style="padding:0 12px;">台南區資訊園地</h3>
+        <div class="sub" style="padding:0 12px 12px; border-bottom:1px solid #BBDEFB; margin-bottom:10px;">
+          單位：${esc(currentUser.unit)}（${esc(currentUser.name)}）
+        </div>
+        <div class="drawer-item ${currentPage==='courses'?'active':''}" onclick="goPage('courses')">課程回報列表</div>
+        <div class="drawer-item ${currentPage==='memorial'?'active':''}" onclick="goPage('memorial')">紀念日備忘錄</div>
+        <div class="drawer-item ${currentPage==='guard'?'active':''}" onclick="goPage('guard')">守壇登記表</div>
+        <div class="drawer-item ${currentPage==='apply'?'active':''}" onclick="goPage('apply')">使用者申請表</div>
+        ${isAdmin ? `
+          <div class="drawer-item ${currentPage==='create'?'active':''}" onclick="goPage('create')">建立回報課程 (版主)</div>
+          <div class="drawer-item ${currentPage==='review'?'active':''}" onclick="goPage('review')">帳號申請審核 (版主)</div>
+        ` : ""}
+        <div class="drawer-item" onclick="logout()">登出</div>
+      `;
+    }
+
+    function goPage(page, skipHistory) {
+      toggleDrawer(false);
+      if (!skipHistory && currentPage !== page && currentPage !== "login") pageHistory.push(currentPage);
+      currentPage = page;
+      selectedCourse = null;
+      render();
+      if (page === "courses") loadCourses();
+      if (page === "review") loadApplications();
+      if (page === "memorial") loadMemorials();
+      if (page === "guard") loadGuardLogs();
+    }
+
+    function goBack() {
+      if (document.getElementById("drawer").classList.contains("open")) { toggleDrawer(false); return; }
+      if (currentPage === "detail") { goPage("courses", true); return; }
+      if (currentPage === "apply" && !currentUser) { currentPage = "login"; render(); return; }
+      if (pageHistory.length > 0) goPage(pageHistory.pop(), true);
+      else if (currentUser && currentPage !== "courses") goPage("courses", true);
+    }
+
+    let touchStartX = 0, touchStartY = 0;
+    document.addEventListener("touchstart", e => {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener("touchend", e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = Math.abs(e.changedTouches[0].clientY - touchStartY);
+      if (touchStartX < 45 && dx > 65 && dy < 60) goBack();
+    }, { passive: true });
+
+    function logout() {
+      toggleDrawer(false);
+      try {
+        const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
+        if (saved) { saved.autoLogin = false; localStorage.setItem("tainan_auth", JSON.stringify(saved)); }
+      } catch (e) {}
+      currentUser = null; currentPage = "login"; pageHistory = [];
+      render();
+    }
+
+    function render() {
+      document.getElementById("topbar").style.display = currentUser ? "flex" : "none";
+      renderDrawer();
+      const app = document.getElementById("app");
+
+      if (currentPage === "login") {
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem("tainan_auth") || "null"); } catch (e) {}
+        app.innerHTML = `
+          <div style="margin-top:12vh;" class="glass-card">
+            <h2>台南區資訊園地</h2>
+            ${jellyField("l-user", "帳號", "text", saved?.u || "")}
+            ${jellyField("l-pass", "密碼", "password", saved?.p || "")}
+            <label class="check-row"><input type="checkbox" id="chk-show-pw" onchange="togglePw()"> 顯示密碼</label>
+            <label class="check-row"><input type="checkbox" id="chk-auto-login" ${saved?.autoLogin ? 'checked' : ''}> 自動保存帳密並自動登入</label>
+            <button id="btn-login" class="btn" onclick="doLogin()">登入</button>
+            <div style="text-align:center; margin-top:8px;">
+              <button class="btn-text" onclick="currentPage='apply'; render();">沒有帳號？填寫使用者申請表</button>
+            </div>
+          </div>`;
+      } else if (currentPage === "apply") {
+        app.innerHTML = `
+          <div class="glass-card" style="margin-top:${currentUser?'0':'8vh'};">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h2>使用者申請表</h2>
+              ${!currentUser ? `<button class="btn-text" onclick="currentPage='login'; render();">← 返回登入</button>` : ""}
+            </div>
+            <p class="sub">以下所有欄位皆為必填，送出後由管理員審核通過即可登入。</p>
+            ${jellyField("a-user", "申請帳號 *")}
+            ${jellyField("a-pass", "設定密碼 *", "password")}
+            ${jellyField("a-name", "姓名 *")}
+            ${jellyField("a-unit", "所屬單位 *")}
+            <button class="btn" onclick="doApply()">送出申請</button>
+          </div>`;
+      } else if (currentPage === "courses") {
+        renderCourses();
+      } else if (currentPage === "detail") {
+        renderDetail();
+      } else if (currentPage === "create") {
+        renderCreate();
+      } else if (currentPage === "review") {
+        app.innerHTML = `<h3>帳號申請審核</h3><div id="review-list" class="sub">載入中...</div>`;
+      } else if (currentPage === "memorial") {
+        renderMemorial();
+      } else if (currentPage === "guard") {
+        renderGuard();
+      }
+    }
+
+    function togglePw() {
+      document.getElementById("l-pass").type = document.getElementById("chk-show-pw").checked ? "text" : "password";
+    }
+
+    async function doLogin() {
+      const username = document.getElementById("l-user").value;
+      const passwordHash = document.getElementById("l-pass").value;
+      const autoLogin = document.getElementById("chk-auto-login").checked;
+      const res = await callGas({ action: "login", username, passwordHash }, "連線登入中，請稍候...");
+      if (res.status === "ok") {
+        try {
+          if (autoLogin) localStorage.setItem("tainan_auth", JSON.stringify({ u: username, p: passwordHash, autoLogin: true }));
+          else localStorage.removeItem("tainan_auth");
+        } catch (e) {}
+        currentUser = res.user;
+        goPage("courses", true);
+        toggleDrawer(true);
+      } else {
+        showToast(res.message || "登入失敗");
+      }
+    }
+
+    async function doApply() {
+      const username = document.getElementById("a-user").value.trim();
+      const password = document.getElementById("a-pass").value.trim();
+      const name = document.getElementById("a-name").value.trim();
+      const unit = document.getElementById("a-unit").value.trim();
+      if (!username || !password || !name || !unit) return showToast("請填寫所有欄位，不可留空！");
+      const res = await callGas({ action: "applyUser", username, password, name, unit }, "送出申請中...");
+      showToast(res.message);
+      if (res.status === "ok") { currentPage = currentUser ? "courses" : "login"; render(); if (currentUser) loadCourses(); }
+    }
+
+    async function loadCourses() {
+      const res = await callGas({ action: "getCourses" }, "讀取課程列表...");
+      if (res.status === "ok") { courses = (res.courses || []).reverse(); renderCourses(); }
+    }
+
+    function renderCourses() {
+      const isAdmin = currentUser.role === "admin";
+      if (!courses.length) { document.getElementById("app").innerHTML = `<div class="glass-card">目前沒有課程。</div>`; return; }
+      document.getElementById("app").innerHTML = courses.map((c, idx) => `
+        <div class="glass-card clickable" onclick="openCourse(${idx})">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-size:17px; font-weight:700; color:#0D47A1;">${esc(c.title)}</div>
+              <div class="sub" style="margin-top:4px;">截止期限：${esc(c.deadline)}</div>
+              <div style="font-weight:600; color:#1565C0; margin-top:2px;">目前統計人數：${c.totalPeople || 0} 人</div>
+              <div class="sub" style="font-size:12px;">點擊查看 →</div>
+            </div>
+            ${isAdmin ? `<button class="btn-text" style="color:#C62828;" onclick="event.stopPropagation(); deleteCourse('${c.course_id}')">刪除</button>` : ""}
+          </div>
+        </div>`).join("");
+    }
+
+    async function deleteCourse(course_id) {
+      const res = await callGas({ action: "deleteCourse", course_id, role: currentUser.role }, "刪除課程中...");
+      showToast(res.message);
+      if (res.status === "ok") loadCourses();
+    }
+
+    function openCourse(idx) {
+      pageHistory.push(currentPage);
+      selectedCourse = courses[idx];
+      currentPage = "detail";
+      render();
+      loadReports();
+    }
+
+    function renderDetail() {
+      const c = selectedCourse;
+      document.getElementById("app").innerHTML = `
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>${esc(c.title)}</h3>
+            <button class="btn-text" onclick="goBack()">← 返回</button>
+          </div>
+          <div class="sub" style="margin-bottom:12px;">截止期限：${esc(c.deadline)}</div>
+          <div>${c.fields.map((f, i) => jellyField(`f-${i}`, f)).join("")}</div>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-submit-report" class="btn" onclick="submitReport()">送出回報</button>
+            <button id="btn-delete-report" class="btn-outline" style="display:none;" onclick="deleteMyReport()">刪除</button>
+          </div>
+        </div>
+        <h3 style="margin-top:14px;">大家回報結果</h3>
+        <div id="reports-area" class="sub"></div>`;
+    }
+
+    async function loadReports() {
+      const c = selectedCourse;
+      const res = await callGas({ action: "getReports", course_id: c.course_id }, "讀取回報結果...");
+      const list = (res.reports || []).reverse();
+      const mine = list.find(r => r.submitter === currentUser.name);
+      const submitBtn = document.getElementById("btn-submit-report");
+      const delBtn = document.getElementById("btn-delete-report");
+      if (mine) {
+        submitBtn.textContent = "更新我的回報"; delBtn.style.display = "block";
+        c.fields.forEach((f, i) => { const el = document.getElementById(`f-${i}`); if (el) el.value = mine.data[f] || ""; });
+      } else { submitBtn.textContent = "送出回報"; delBtn.style.display = "none"; }
+
+      let html = `<div class="glass-card" style="background:rgba(255,255,255,0.65); padding:12px 14px;"><div class="grid-row" style="font-weight:700;"><div class="col-name">回報人</div>${c.fields.map(f => `<div class="col-val">${esc(f)}</div>`).join("")}</div></div>`;
+      list.forEach(r => {
+        const isMine = r.submitter === currentUser.name;
+        html += `<div class="glass-card" style="background:rgba(255,255,255,${isMine?'0.6':'0.42'}); padding:12px 14px;"><div class="grid-row"><div class="col-name"><div style="font-weight:600; color:#1A237E;">${esc(r.submitter)}${isMine?' (我)':''}</div><div style="font-size:11px; color:#455A64;">${esc(r.unit)}</div></div>${c.fields.map(f => `<div class="col-val">${esc(r.data[f] || "-")}</div>`).join("")}</div></div>`;
+      });
+      if (list.length > 0) {
+        html += `<div class="glass-card" style="background:rgba(255,255,255,0.75); padding:12px 14px;"><div class="grid-row" style="font-weight:700;"><div class="col-name" style="color:#0D47A1;">合計</div>${c.fields.map(f => {
+          let sum = 0, hasNum = false;
+          list.forEach(r => { const v = String(r.data[f] || "").trim(); if (v !== "" && !isNaN(Number(v))) { sum += Number(v); hasNum = true; } });
+          return `<div class="col-val" style="color:#B71C1C;">${hasNum ? (Number.isInteger(sum) ? sum : sum.toFixed(1)) : "-"}</div>`;
+        }).join("")}</div></div>`;
+      }
+      document.getElementById("reports-area").innerHTML = html;
+    }
+
+    async function submitReport() {
+      const data = {};
+      selectedCourse.fields.forEach((f, i) => { data[f] = document.getElementById(`f-${i}`).value; });
+      const res = await callGas({ action: "submitReport", course_id: selectedCourse.course_id, unit: currentUser.unit, submitter: currentUser.name, data }, "送出回報中...");
+      showToast(res.message);
+      if (res.status === "ok") loadReports();
+    }
+
+    async function deleteMyReport() {
+      const res = await callGas({ action: "deleteReport", course_id: selectedCourse.course_id, submitter: currentUser.name }, "刪除回報中...");
+      showToast(res.message);
+      if (res.status === "ok") { selectedCourse.fields.forEach((_, i) => document.getElementById(`f-${i}`).value = ""); loadReports(); }
+    }
+
+    function renderCreate() {
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById("app").innerHTML = `
+        <div class="glass-card">
+          <h3>建立新回報課程</h3>
+          <p class="sub">【自定義欄位說明】下方可自由增減回報欄位，送出後會以 JSON 陣列存進 Google 試算表 Courses 分頁的 fields_json 欄。</p>
+          ${jellyField("c-title", "課程名稱")}
+          <div class="glass-card" style="padding:10px 14px; background:rgba(255,255,255,0.65);">
+            <div class="sub">選擇截止期限：<span id="roc-preview" style="font-weight:700; color:#0D47A1;"></span></div>
+            <input id="c-date" type="date" value="${today}" class="jelly-input" style="margin-top:6px; margin-bottom:0;" onchange="updateRocPreview()">
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <div style="flex:1;">${jellyField("c-new-field", "新增欄位名稱")}</div>
+            <button class="btn-small" style="white-space:nowrap; height:46px; margin-bottom:12px;" onclick="addField()">＋加入</button>
+          </div>
+          <div class="sub" style="margin:6px 0;">目前欄位（點擊可移除）：</div>
+          <div id="field-list"></div>
+          <button class="btn" style="margin-top:12px;" onclick="publishCourse()">發佈課程</button>
+        </div>`;
+      updateRocPreview(); renderCreateFields();
+    }
+    function updateRocPreview() {
+      const v = document.getElementById("c-date").value; if (!v) return;
+      const [y, m, d] = v.split("-").map(Number);
+      document.getElementById("roc-preview").textContent = `民國${y - 1911}年${m}月${d}日`;
+    }
+    function renderCreateFields() {
+      document.getElementById("field-list").innerHTML = createFields.map((f, i) => `
+        <div class="glass-card clickable" style="padding:10px 14px; margin-bottom:6px;" onclick="createFields.splice(${i},1); renderCreateFields();">${i + 1}. ${esc(f)} <span class="sub">(點擊刪除)</span></div>`).join("");
+    }
+    function addField() {
+      const el = document.getElementById("c-new-field"); const val = el.value.trim();
+      if (val && !createFields.includes(val)) { createFields.push(val); el.value = ""; renderCreateFields(); }
+    }
+    async function publishCourse() {
+      const title = document.getElementById("c-title").value.trim();
+      const deadline = document.getElementById("c-date").value;
+      if (!title || !createFields.length) return showToast("請填寫課程名稱與至少一個欄位");
+      const res = await callGas({ action: "createCourse", title, creator: currentUser.name, role: currentUser.role, fields: createFields, deadline }, "發佈課程中...");
+      showToast(res.message || "已發佈課程");
+      if (res.status === "ok") { createFields = ["乾道", "坤道"]; goPage("courses", true); }
+    }
+
+    async function loadApplications() {
+      const res = await callGas({ action: "getApplications", role: currentUser.role }, "讀取申請名單...");
+      const list = (res.applications || []).reverse();
+      const el = document.getElementById("review-list");
+      if (!list.length) { el.innerHTML = `<div class="glass-card">目前沒有待審核的申請。</div>`; return; }
+      el.innerHTML = list.map(a => `
+        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+          <div><div style="font-weight:700; color:#0D47A1;">${esc(a.name)}（${esc(a.unit)}）</div><div class="sub">申請帳號：${esc(a.username)}</div></div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-small" onclick="reviewApp('${a.app_id}', 'approveApplication')">通過</button>
+            <button class="btn-outline" style="padding:6px 12px;" onclick="reviewApp('${a.app_id}', 'deleteApplication')">刪除</button>
+          </div>
+        </div>`).join("");
+    }
+    async function reviewApp(app_id, action) {
+      const res = await callGas({ action, app_id, role: currentUser.role }, "處理審核中...");
+      showToast(res.message); if (res.status === "ok") loadApplications();
+    }
+
+    // 紀念日備忘錄（有抬頭、初一與十五分開標示、純查閱不建檔）
+    function getLunarInfo(dateObj) {
+      try {
+        const fmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "long", day: "numeric" });
+        const parts = fmt.formatToParts(dateObj);
+        const m = parts.find(p => p.type === "month")?.value || "";
+        const dStr = parts.find(p => p.type === "day")?.value || "";
+        const dNum = parseInt(dStr.replace(/\D/g, ""), 10);
+        const is1 = (dNum === 1 || dStr === "初一");
+        const is15 = (dNum === 15 || dStr === "十五");
+        const dayLabel = is1 ? "初一" : (is15 ? "十五" : (isNaN(dNum) ? dStr : `初${dNum}`.replace(/^初([123]\d)/, "$1")));
+        return { is1, is15, text: `${m}${dStr.includes("初")||dStr.includes("十")||dStr.includes("廿") ? dStr : dayLabel}` };
+      } catch (e) { return { is1: false, is15: false, text: "" }; }
+    }
+
+    async function loadMemorials() {
+      const res = await callGas({ action: "getMemorials" }, "讀取紀念日資料...");
+      if (res.status === "ok") { memorials = res.memorials || []; renderMemorial(); }
+    }
+
+    function changeMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 1) { calMonth = 12; calYear--; }
+      if (calMonth > 12) { calMonth = 1; calYear++; }
+      renderMemorial();
+    }
+
+    function renderMemorial() {
+      const firstDay = new Date(calYear, calMonth - 1, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+      let cells = ["日","一","二","三","四","五","六"].map(w => `<div class="cal-head">${w}</div>`).join("");
+      for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${calYear}-${String(calMonth).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+        const hasMem = memorials.some(m => m.date === dateStr);
+        const lunar = getLunarInfo(new Date(calYear, calMonth - 1, d));
+        const isSel = selectedCalDate === dateStr;
+        cells += `
+          <div class="cal-cell ${isSel?'selected':''}" onclick="selectedCalDate='${dateStr}'; renderMemorial();">
+            <div>${d}</div>
+            <div class="dots">
+              ${hasMem ? `<span class="dot-red"></span>` : ""}
+              ${(lunar.is1 || lunar.is15) ? `<span class="dot-blue"></span>` : ""}
+            </div>
+          </div>`;
+      }
+
+      const [sy, sm, sd] = selectedCalDate.split("-").map(Number);
+      const selLunar = getLunarInfo(new Date(sy, sm - 1, sd));
+      const dayMems = memorials.filter(m => m.date === selectedCalDate);
+      const monthPrefix = `${calYear}-${String(calMonth).padStart(2,"0")}`;
+      const monthMems = memorials.filter(m => m.date.startsWith(monthPrefix));
+
+      document.getElementById("app").innerHTML = `
+        <h2>紀念日備忘錄</h2>
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <button class="btn-small" onclick="changeMonth(-1)">◀</button>
+            <h3 style="margin:0;">民國${calYear - 1911}年 ${calMonth}月</h3>
+            <button class="btn-small" onclick="changeMonth(1)">▶</button>
+          </div>
+          <div class="cal-grid">${cells}</div>
+          <div class="sub" style="margin-top:10px; display:flex; gap:14px; justify-content:center;">
+            <span><span class="dot-red" style="display:inline-block;"></span> 重要日子</span>
+            <span><span class="dot-blue" style="display:inline-block;"></span> 農曆初一、十五</span>
+          </div>
+        </div>
+        <div class="glass-card">
+          <h3>民國${sy - 1911}年${sm}月${sd}日（農曆 ${esc(selLunar.text)}）</h3>
+          ${selLunar.is1 ? `<div style="color:#1565C0; font-weight:600; margin-bottom:6px;">● 今日為農曆初一</div>` : ""}
+          ${selLunar.is15 ? `<div style="color:#1565C0; font-weight:600; margin-bottom:6px;">● 今日為農曆十五</div>` : ""}
+          ${dayMems.length ? dayMems.map(m => `
+            <div style="padding:8px 0; border-top:1px solid rgba(255,255,255,0.6);">
+              <div style="font-weight:700; color:#C62828;">● ${esc(m.title)}</div>
+              <div class="sub">${esc(m.note)}</div>
+            </div>`).join("") : `<div class="sub">本日無其他重要紀念日。</div>`}
+        </div>
+        <div class="glass-card">
+          <h3>本月重要日子一覽</h3>
+          ${monthMems.length ? monthMems.map(m => {
+            const [my, mm, md] = m.date.split("-").map(Number);
+            return `<div style="padding:6px 0; border-top:1px solid rgba(255,255,255,0.5);">
+              <span style="font-weight:700; color:#0D47A1;">${mm}/${md}</span>
+              <span style="font-weight:700; color:#C62828;"> ${esc(m.title)}</span>
+              ${m.note ? `<span class="sub"> - ${esc(m.note)}</span>` : ""}
+            </div>`;
+          }).join("") : `<div class="sub">本月尚無登錄重要日子。</div>`}
+        </div>`;
+    }
+
+    // 守壇登記表（時段：晚上至隔天早上、白天；第三格浮動標籤「守壇人員」）
+    async function loadGuardLogs() {
+      const res = await callGas({ action: "getGuardLogs" }, "讀取守壇排班...");
+      if (res.status === "ok") { guardLogs = (res.logs || []).reverse(); renderGuard(); }
+    }
+
+    function renderGuard() {
+      const today = new Date().toISOString().slice(0, 10);
+      let body = "";
+      if (guardTab === "register") {
+        body = `
+          <div class="glass-card">
+            <h3>守壇登記登錄</h3>
+            <div class="sub" style="margin-bottom:6px;">選擇日期：</div>
+            <input id="g-date" type="date" value="${today}" class="jelly-input">
+            <select id="g-shift" class="jelly-input">
+              <option value="晚上至隔天早上">晚上至隔天早上</option>
+              <option value="白天">白天</option>
+            </select>
+            ${jellyField("g-name", "守壇人員")}
+            ${jellyField("g-unit", "所屬單位", "text", currentUser.unit)}
+            ${jellyField("g-note", "備註（選填）")}
+            <button class="btn" onclick="submitGuard()">送出登記</button>
+          </div>`;
+      } else {
+        body = guardLogs.length ? guardLogs.map(g => {
+          const canDel = currentUser.role === "admin" || g.name === currentUser.name;
+          return `
+            <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-weight:700; color:#0D47A1;">${esc(g.rocDate)} ｜ ${esc(g.shift)}</div>
+                <div style="font-weight:600; margin-top:2px;">${esc(g.name)}（${esc(g.unit)}）</div>
+                ${g.note ? `<div class="sub">備註：${esc(g.note)}</div>` : ""}
+              </div>
+              ${canDel ? `<button class="btn-outline" style="padding:6px 12px;" onclick="delGuard('${g.guard_id}')">刪除</button>` : ""}
+            </div>`;
+        }).join("") : `<div class="glass-card">目前尚無守壇登記紀錄。</div>`;
+      }
+
+      document.getElementById("app").innerHTML = `
+        <div class="tab-bar">
+          <button class="tab-btn ${guardTab==='register'?'active':''}" onclick="guardTab='register'; renderGuard();">我要登記</button>
+          <button class="tab-btn ${guardTab==='list'?'active':''}" onclick="guardTab='list'; loadGuardLogs();">排班總覽 (${guardLogs.length})</button>
+        </div>
+        ${body}`;
+    }
+
+    async function submitGuard() {
+      const date = document.getElementById("g-date").value;
+      const shift = document.getElementById("g-shift").value;
+      const name = document.getElementById("g-name").value.trim();
+      const unit = document.getElementById("g-unit").value.trim();
+      const note = document.getElementById("g-note").value.trim();
+      if (!date || !name || !unit) return showToast("日期、守壇人員與單位為必填");
+      const res = await callGas({ action: "addGuardLog", date, shift, name, unit, note }, "送出登記中...");
+      showToast(res.message);
+      if (res.status === "ok") { guardTab = "list"; loadGuardLogs(); }
+    }
+    async function delGuard(guard_id) {
+      const res = await callGas({ action: "deleteGuardLog", guard_id, name: currentUser.name, role: currentUser.role }, "刪除登記中...");
+      showToast(res.message);
+      if (res.status === "ok") loadGuardLogs();
+    }
+
+    render();
+    window.addEventListener("load", () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
+        if (saved && saved.autoLogin && saved.u && saved.p) doLogin();
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
