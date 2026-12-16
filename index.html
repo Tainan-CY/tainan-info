@@ -251,7 +251,7 @@
           </div>`;
 
         const cards = filtered.length ? filtered.map(g => {
-          const canDel = currentUser.role === "admin" || g.name === currentUser.name;
+          const canDel = currentUser.role === "admin" || g.name === currentUser.name || g.creator === currentUser.username;
           return `
             <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
               <div>
@@ -286,7 +286,7 @@
     }
 
 	   // ★ 換成你在 Apps Script 部署拿到的網址
-	const GAS_URL = "https://script.google.com/macros/s/AKfycbylcZT2KjtPtPqwBRAmHL9P1-A1s-sfeM6qs63mC7yRbDiZf4WhgAZVcSXo6Ou9ZQsq/exec";
+	const GAS_URL = "https://script.google.com/macros/s/AKfycbybmmdkey9dlsVUYeYDrcqYBrhRIE4uez3mllIIz09AFsCyxl-ujVqD23FIqZVvQT44/exec";
 
 	let activeCalls = 0;
 	async function callGas(payload, loadingText) {
@@ -745,23 +745,23 @@ history.pushState({ inApp: true }, "");
       if (res.status === "ok") { guardLogs = (res.logs || []).reverse(); renderGuard(); }
     }
 
-    async function submitGuard() {
+   async function submitGuard() {
       const date = document.getElementById("g-date").value;
       const shift = document.getElementById("g-shift").value;
       const name = document.getElementById("g-name").value.trim();
       const unit = document.getElementById("g-unit").value.trim();
       const note = document.getElementById("g-note").value.trim();
       if (!date || !name || !unit) return showToast("日期、守壇人員與單位為必填");
-      const res = await callGas({ action: "addGuardLog", date, shift, name, unit, note }, "送出登記中...");
+      const res = await callGas({ action: "addGuardLog", date, shift, name, unit, note, creator: currentUser.username }, "送出登記中...");
       showToast(res.message);
       if (res.status === "ok") { guardTab = "list"; loadGuardLogs(); }
     }
     async function delGuard(guard_id) {
-      const res = await callGas({ action: "deleteGuardLog", guard_id, name: currentUser.name, role: currentUser.role }, "刪除登記中...");
+      const res = await callGas({ action: "deleteGuardLog", guard_id, name: currentUser.name, creator: currentUser.username, role: currentUser.role }, "刪除登記中...");
       showToast(res.message);
       if (res.status === "ok") loadGuardLogs();
     }
-
+	
     render();
   window.addEventListener("popstate", () => {
   if (currentUser) {
