@@ -193,9 +193,86 @@
     let selectedCalDate = new Date().toISOString().slice(0, 10);
     let memorials = [];
 
-    let guardTab = "register";
+	let guardTab = "register";
     let guardLogs = [];
+    let guardStartOffset = -1; // 預設從「昨天」(-1) 開始往後顯示 7 天
 
+    function toYmd(d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    async function loadGuardLogs() {
+      const res = await callGas({ action: "getGuardLogs" }, "讀取守壇排班...");
+      if (res.status === "ok") { guardLogs = res.logs || []; renderGuard(); }
+    }
+
+    function shiftGuardDays(delta) {
+      guardStartOffset += delta;
+      renderGuard();
+    }
+
+    function renderGuard() {
+      const today = toYmd(new Date());
+      let body = "";
+      if (guardTab === "register") {
+        body = `
+          <div class="glass-card">
+            <h3>守壇登記登錄</h3>
+            <div class="sub" style="margin-bottom:6px;">選擇日期：</div>
+            <input id="g-date" type="date" value="${today}" class="jelly-input">
+            <select id="g-shift" class="jelly-input">
+              <option value="晚上至隔天早上">晚上至隔天早上</option>
+              <option value="白天">白天</option>
+            </select>
+            ${jellyField("g-name", "守壇人員")}
+            ${jellyField("g-unit", "所屬單位", "text", currentUser.unit)}
+            ${jellyField("g-note", "備註（選填）")}
+            <button class="btn" onclick="submitGuard()">送出登記</button>
+          </div>`;
+      } else {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() + guardStartOffset);
+        const endDate = new Date(startDate);
+        endDate.setDate(endDate.getDate() + 6);
+
+        const startStr = toYmd(startDate);
+        const endStr = toYmd(endDate);
+        const rangeLabel = `${startDate.getMonth() + 1}/${startDate.getDate()} ～ ${endDate.getMonth() + 1}/${endDate.getDate()}`;
+
+        const filtered = guardLogs
+          .filter(g => g.date >= startStr && g.date <= endStr)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const navBar = `
+          <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px;">
+            <button class="btn-small" onclick="shiftGuardDays(-7)">◀ 前7天</button>
+            <div style="font-weight:700; color:#0D47A1;">${rangeLabel}</div>
+            <button class="btn-small" onclick="shiftGuardDays(7)">後7天 ▶</button>
+          </div>`;
+
+        const cards = filtered.length ? filtered.map(g => {
+          const canDel = currentUser.role === "admin" || g.name === currentUser.name;
+          return `
+            <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-weight:700; color:#0D47A1;">${esc(g.rocDate)} ｜ ${esc(g.shift)}</div>
+                <div style="font-weight:600; margin-top:2px;">${esc(g.name)}（${esc(g.unit)}）</div>
+                ${g.note ? `<div class="sub">備註：${esc(g.note)}</div>` : ""}
+              </div>
+              ${canDel ? `<button class="btn-outline" style="padding:6px 12px;" onclick="delGuard('${g.guard_id}')">刪除</button>` : ""}
+            </div>`;
+        }).join("") : `<div class="glass-card">此 7 天區間尚無守壇登記紀錄。</div>`;
+
+        body = navBar + cards;
+      }
+
+      document.getElementById("app").innerHTML = `
+        <div class="tab-bar">
+          <button class="tab-btn ${guardTab==='register'?'active':''}" onclick="guardTab='register'; renderGuard();">我要登記</button>
+          <button class="tab-btn ${guardTab==='list'?'active':''}" onclick="guardTab='list'; loadGuardLogs();">排班總覽</button>
+        </div>
+        ${body}`;
+    }
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
@@ -643,47 +720,6 @@
     async function loadGuardLogs() {
       const res = await callGas({ action: "getGuardLogs" }, "讀取守壇排班...");
       if (res.status === "ok") { guardLogs = (res.logs || []).reverse(); renderGuard(); }
-    }
-
-    function renderGuard() {
-      const today = new Date().toISOString().slice(0, 10);
-      let body = "";
-      if (guardTab === "register") {
-        body = `
-          <div class="glass-card">
-            <h3>守壇登記登錄</h3>
-            <div class="sub" style="margin-bottom:6px;">選擇日期：</div>
-            <input id="g-date" type="date" value="${today}" class="jelly-input">
-            <select id="g-shift" class="jelly-input">
-              <option value="晚上至隔天早上">晚上至隔天早上</option>
-              <option value="白天">白天</option>
-            </select>
-            ${jellyField("g-name", "守壇人員")}
-            ${jellyField("g-unit", "所屬單位", "text", currentUser.unit)}
-            ${jellyField("g-note", "備註（選填）")}
-            <button class="btn" onclick="submitGuard()">送出登記</button>
-          </div>`;
-      } else {
-        body = guardLogs.length ? guardLogs.map(g => {
-          const canDel = currentUser.role === "admin" || g.name === currentUser.name;
-          return `
-            <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <div style="font-weight:700; color:#0D47A1;">${esc(g.rocDate)} ｜ ${esc(g.shift)}</div>
-                <div style="font-weight:600; margin-top:2px;">${esc(g.name)}（${esc(g.unit)}）</div>
-                ${g.note ? `<div class="sub">備註：${esc(g.note)}</div>` : ""}
-              </div>
-              ${canDel ? `<button class="btn-outline" style="padding:6px 12px;" onclick="delGuard('${g.guard_id}')">刪除</button>` : ""}
-            </div>`;
-        }).join("") : `<div class="glass-card">目前尚無守壇登記紀錄。</div>`;
-      }
-
-      document.getElementById("app").innerHTML = `
-        <div class="tab-bar">
-          <button class="tab-btn ${guardTab==='register'?'active':''}" onclick="guardTab='register'; renderGuard();">我要登記</button>
-          <button class="tab-btn ${guardTab==='list'?'active':''}" onclick="guardTab='list'; loadGuardLogs();">排班總覽 (${guardLogs.length})</button>
-        </div>
-        ${body}`;
     }
 
     async function submitGuard() {
