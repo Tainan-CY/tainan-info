@@ -369,6 +369,7 @@
         const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
         if (saved) { saved.autoLogin = false; localStorage.setItem("tainan_auth", JSON.stringify(saved)); }
       } catch (e) {}
+	  try { sessionStorage.removeItem("tainan_session"); } catch (e) {}
       currentUser = null; currentPage = "login"; pageHistory = [];
       render();
     }
@@ -437,6 +438,8 @@
           else localStorage.removeItem("tainan_auth");
         } catch (e) {}
         currentUser = res.user;
+		try { sessionStorage.setItem("tainan_session", JSON.stringify(res.user)); } catch (e) {}
+history.pushState({ inApp: true }, "");
         goPage("courses", true);
         toggleDrawer(true);
       } else {
@@ -748,12 +751,26 @@
     }
 
     render();
-    window.addEventListener("load", () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
-        if (saved && saved.autoLogin && saved.u && saved.p) doLogin();
-      } catch (e) {}
-    });
+  window.addEventListener("popstate", () => {
+  if (currentUser) {
+    history.pushState({ inApp: true }, "");
+    goBack();
+  }
+});
+
+window.addEventListener("load", () => {
+  try {
+    const sess = JSON.parse(sessionStorage.getItem("tainan_session") || "null");
+    if (sess) {
+      currentUser = sess;
+      history.pushState({ inApp: true }, "");
+      goPage("courses", true);
+      return;
+    }
+    const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
+    if (saved && saved.autoLogin && saved.u && saved.p) doLogin();
+  } catch (e) {}
+});
   </script>
 </body>
 </html>
