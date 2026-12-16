@@ -193,7 +193,7 @@
     let selectedCalDate = new Date().toISOString().slice(0, 10);
     let memorials = [];
 
-	let guardTab = "register";
+	let guardTab = "list";
     let guardLogs = [];
     let guardStartOffset = -1; // 預設從「昨天」(-1) 開始往後顯示 7 天
 
@@ -336,6 +336,7 @@
       toggleDrawer(false);
       if (!skipHistory && currentPage !== page && currentPage !== "login") pageHistory.push(currentPage);
       currentPage = page;
+	  try { sessionStorage.setItem("tainan_page", page); } catch (e) {}
       selectedCourse = null;
       render();
       if (page === "courses") loadCourses();
@@ -369,7 +370,11 @@
         const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
         if (saved) { saved.autoLogin = false; localStorage.setItem("tainan_auth", JSON.stringify(saved)); }
       } catch (e) {}
-	  try { sessionStorage.removeItem("tainan_session"); } catch (e) {}
+	  try { sessionStorage.removeItem("tainan_session"); 
+	  sessionStorage.removeItem("tainan_page");
+  sessionStorage.removeItem("tainan_course");
+  } catch (e) {}
+	  
       currentUser = null; currentPage = "login"; pageHistory = [];
       render();
     }
@@ -490,6 +495,10 @@ history.pushState({ inApp: true }, "");
       pageHistory.push(currentPage);
       selectedCourse = courses[idx];
       currentPage = "detail";
+	  try {
+  sessionStorage.setItem("tainan_page", "detail");
+  sessionStorage.setItem("tainan_course", JSON.stringify(selectedCourse));
+} catch (e) {}
       render();
       loadReports();
     }
@@ -761,10 +770,19 @@ history.pushState({ inApp: true }, "");
 window.addEventListener("load", () => {
   try {
     const sess = JSON.parse(sessionStorage.getItem("tainan_session") || "null");
-    if (sess) {
+   if (sess) {
       currentUser = sess;
       history.pushState({ inApp: true }, "");
-      goPage("courses", true);
+      const lastPage = sessionStorage.getItem("tainan_page") || "courses";
+      const lastCourse = JSON.parse(sessionStorage.getItem("tainan_course") || "null");
+      if (lastPage === "detail" && lastCourse) {
+        selectedCourse = lastCourse;
+        currentPage = "detail";
+        render();
+        loadReports();
+      } else {
+        goPage(lastPage, true);
+      }
       return;
     }
     const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
