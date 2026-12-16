@@ -409,6 +409,7 @@
             <p class="sub">以下所有欄位皆為必填，送出後由管理員審核通過即可登入。</p>
             ${jellyField("a-user", "申請帳號 *")}
             ${jellyField("a-pass", "設定密碼 *", "password")}
+			<label class="check-row"><input type="checkbox" id="chk-show-apw" onchange="toggleApplyPw()"> 顯示密碼</label>
             ${jellyField("a-name", "姓名 *")}
             ${jellyField("a-unit", "所屬單位 *")}
             <button class="btn" onclick="doApply()">送出申請</button>
@@ -431,7 +432,9 @@
     function togglePw() {
       document.getElementById("l-pass").type = document.getElementById("chk-show-pw").checked ? "text" : "password";
     }
-
+function toggleApplyPw() {
+  document.getElementById("a-pass").type = document.getElementById("chk-show-apw").checked ? "text" : "password";
+}
     async function doLogin() {
       const username = document.getElementById("l-user").value;
       const passwordHash = document.getElementById("l-pass").value;
