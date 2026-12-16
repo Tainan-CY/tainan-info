@@ -537,20 +537,33 @@
     }
 
     // 紀念日備忘錄（有抬頭、初一與十五分開標示、純查閱不建檔）
-    function getLunarInfo(dateObj) {
-      try {
-        const fmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "long", day: "numeric" });
-        const parts = fmt.formatToParts(dateObj);
-        const m = parts.find(p => p.type === "month")?.value || "";
-        const dStr = parts.find(p => p.type === "day")?.value || "";
-        const dNum = parseInt(dStr.replace(/\D/g, ""), 10);
-        const is1 = (dNum === 1 || dStr === "初一");
-        const is15 = (dNum === 15 || dStr === "十五");
-        const dayLabel = is1 ? "初一" : (is15 ? "十五" : (isNaN(dNum) ? dStr : `初${dNum}`.replace(/^初([123]\d)/, "$1")));
-        return { is1, is15, text: `${m}${dStr.includes("初")||dStr.includes("十")||dStr.includes("廿") ? dStr : dayLabel}` };
-      } catch (e) { return { is1: false, is15: false, text: "" }; }
+  function getLunarInfo(dateObj) {
+  try {
+    const fmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "numeric", day: "numeric" });
+    const parts = fmt.formatToParts(dateObj);
+    const mRaw = parts.find(p => p.type === "month")?.value || "";
+    const dRaw = parts.find(p => p.type === "day")?.value || "";
+
+    const isLeap = mRaw.includes("bis");
+    const mNum = parseInt(mRaw.replace(/\D/g, ""), 10);
+    const monthLabel = !isNaN(mNum) ? `${isLeap ? "閏" : ""}${mNum}月` : mRaw;
+
+    const dNum = parseInt(dRaw.replace(/\D/g, ""), 10);
+    const cnNums = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+    let dayLabel = dRaw;
+    if (!isNaN(dNum)) {
+      if (dNum <= 10) dayLabel = "初" + cnNums[dNum];
+      else if (dNum < 20) dayLabel = "十" + cnNums[dNum - 10];
+      else if (dNum === 20) dayLabel = "二十";
+      else if (dNum < 30) dayLabel = "廿" + cnNums[dNum - 20];
+      else dayLabel = "三十";
     }
 
+    return { is1: dNum === 1, is15: dNum === 15, text: `${monthLabel}${dayLabel}` };
+  } catch (e) {
+    return { is1: false, is15: false, text: "" };
+  }
+}
     async function loadMemorials() {
       const res = await callGas({ action: "getMemorials" }, "讀取紀念日資料...");
       if (res.status === "ok") { memorials = res.memorials || []; renderMemorial(); }
