@@ -188,6 +188,23 @@
     }
     h2, h3 { margin: 0 0 8px 0; color: #0D47A1; }
     .sub { font-size: 13px; color: #455A64; }
+	.svc-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .svc-thumb {
+      width: 96px; height: 96px; object-fit: cover; border-radius: 12px;
+      border: 1.5px solid rgba(255,255,255,0.95); cursor: pointer; background: #e2e8f0;
+    }
+    .photo-box { position: relative; display: inline-block; }
+    .photo-del {
+      position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
+      border-radius: 50%; border: none; background: #C62828; color: #fff;
+      font-size: 13px; font-weight: 700; cursor: pointer; line-height: 22px; padding: 0;
+    }
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.86); z-index: 90;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .lightbox.show { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
   </style>
 </head>
 <body>
@@ -213,7 +230,7 @@
 
   <script>
     // ★ 請將這裡換成你在 Google Apps Script 部署拿到的網址
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbxNhmNh1QosY5KxkJYXkRbimgdmWM4F9HM8jRsVtigHmqugLtOzVu_DpayCKAbITqmV/exec";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwN3hCsiXv-kCCyFhd4Dg1WkIezobJbAUVkYceODRVMDxp8uQ3dWGWwspXhoOu6LhUA/exec";
 
     // 黃底「忠義」桌面捷徑圖示
     (function generateYellowIcon() {
@@ -258,6 +275,43 @@
     let openL2 = null;
     let openL3 = null;
     let editingServiceId = null;
+	
+	let existingPhotoIds = [];
+    let removedPhotoIds = [];
+    let pendingPhotos = []; // [{ name, dataUrl }]
+
+    function resetServicePhotoState() {
+      existingPhotoIds = [];
+      removedPhotoIds = [];
+      pendingPhotos = [];
+    }
+    function driveThumbUrl(id) {
+      return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1000`;
+    }
+    function openLightbox(url) {
+      document.getElementById("lightbox-img").src = url;
+      document.getElementById("lightbox").classList.add("show");
+    }
+    function compressImage(file, maxWidth = 1000, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("讀取圖片失敗"));
+        reader.onload = ev => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("圖片格式無法辨識"));
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth; }
+            const cv = document.createElement("canvas");
+            cv.width = w; cv.height = h;
+            cv.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve({ name: file.name || "photo.jpg", dataUrl: cv.toDataURL("image/jpeg", quality) });
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -315,7 +369,7 @@
           <div style="border-top:1px solid #BBDEFB; margin:8px 0; padding-top:8px; font-size:12px; color:#546E7A; padding-left:12px;">版主管理功能</div>
           <div class="drawer-item ${currentPage==='create'?'active':''}" onclick="goPage('create')">建立回報課程 (版主)</div>
           <div class="drawer-item ${currentPage==='memoAdmin'?'active':''}" onclick="editingMemoId=null; goPage('memoAdmin')">新增備忘錄 (版主)</div>
-          <div class="drawer-item ${currentPage==='serviceAdmin'?'active':''}" onclick="editingServiceId=null; goPage('serviceAdmin')">新增服務 (版主)</div>
+          <div class="drawer-item ${currentPage==='serviceAdmin'?'active':''}" onclick="editingServiceId=null; resetServicePhotoState(); goPage('serviceAdmin')">新增服務 (版主)</div>
           <div class="drawer-item ${currentPage==='review'?'active':''}" onclick="goPage('review')">帳號申請審核 (版主)</div>
         ` : ""}
         <div class="drawer-item" onclick="logout()">登出</div>
@@ -965,7 +1019,7 @@
       renderServices();
     }
 
-    function renderServices() {
+   function renderServices() {
       const isAdmin = currentUser.role === "admin";
       if (!services.length) {
         document.getElementById("app").innerHTML = `<h2>服務注意事項</h2><div class="glass-card">目前尚無資料。${isAdmin ? "請從右側選單「新增服務 (版主)」建立。" : ""}</div>`;
@@ -991,11 +1045,18 @@
           tree[l1Name].forEach(item => {
             const isOpen2 = (openL2 === item.service_id);
             html += `<button class="svc-l2-btn ${isOpen2?'open':''}" onclick="toggleL2('${item.service_id}')">
-              <span>${esc(item.layer2)}</span><span>${isOpen2 ? '▲' : '▼'}</span>
+              <span>${esc(item.layer2)}${(item.images && item.images.length) ? ' 📷' : ''}</span><span>${isOpen2 ? '▲' : '▼'}</span>
             </button>`;
 
             if (isOpen2) {
-              html += `<div class="svc-l3-body">${esc(item.content || "（尚無備註說明）")}`;
+              const photosHtml = (item.images && item.images.length)
+                ? `<div class="svc-photos">${item.images.map(id => {
+                    const url = driveThumbUrl(id);
+                    return `<img class="svc-thumb" src="${url}" loading="lazy" onclick="openLightbox('${url}')" alt="照片">`;
+                  }).join("")}</div>`
+                : "";
+
+              html += `<div class="svc-l3-body">${esc(item.content || "（尚無備註說明）")}${photosHtml}`;
               if (isAdmin) {
                 html += `<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px; border-top:1px solid #E2E8F0; padding-top:8px;">
                   <button class="btn-outline-blue" onclick="startEditService('${item.service_id}')">編輯</button>
@@ -1012,6 +1073,52 @@
       document.getElementById("app").innerHTML = html;
     }
 
+    async function onSelectServicePhotos(input) {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      document.getElementById("loader-text").textContent = "壓縮照片中...";
+      document.getElementById("loader").classList.add("show");
+      try {
+        for (const f of files) {
+          const compressed = await compressImage(f, 1000, 0.72);
+          pendingPhotos.push(compressed);
+        }
+      } catch (e) {
+        showToast(e.message || "照片處理失敗");
+      } finally {
+        input.value = "";
+        document.getElementById("loader").classList.remove("show");
+        renderServicePhotoPreviews();
+      }
+    }
+
+    function removeExistingPhoto(idx) {
+      const [removed] = existingPhotoIds.splice(idx, 1);
+      if (removed) removedPhotoIds.push(removed);
+      renderServicePhotoPreviews();
+    }
+
+    function removePendingPhoto(idx) {
+      pendingPhotos.splice(idx, 1);
+      renderServicePhotoPreviews();
+    }
+
+    function renderServicePhotoPreviews() {
+      const box = document.getElementById("sv-photo-preview");
+      if (!box) return;
+      const existHtml = existingPhotoIds.map((id, i) => `
+        <div class="photo-box">
+          <img class="svc-thumb" src="${driveThumbUrl(id)}" onclick="openLightbox('${driveThumbUrl(id)}')">
+          <button class="photo-del" onclick="removeExistingPhoto(${i})">×</button>
+        </div>`).join("");
+      const pendHtml = pendingPhotos.map((p, i) => `
+        <div class="photo-box">
+          <img class="svc-thumb" src="${p.dataUrl}" onclick="openLightbox('${p.dataUrl}')">
+          <button class="photo-del" onclick="removePendingPhoto(${i})">×</button>
+        </div>`).join("");
+      box.innerHTML = existHtml + pendHtml;
+    }
+
     function renderServiceAdmin() {
       if (currentUser.role !== "admin") {
         document.getElementById("app").innerHTML = `<div class="glass-card">此功能僅限版主使用。</div>`;
@@ -1023,22 +1130,31 @@
       document.getElementById("app").innerHTML = `
         <h2>${editing ? "編輯服務注意事項 (版主)" : "新增服務 (版主)"}</h2>
         <div class="glass-card">
-          <p class="sub" style="margin-top:0;">第一、二層皆為摺疊按鈕，下方的「備註說明」會作為點擊後展開的第三層內容。</p>
+          <p class="sub" style="margin-top:0;">第一、二層皆為摺疊按鈕，下方的「備註說明」與「照片」會作為點擊後展開的第三層內容。</p>
           ${jellyField("sv-l1", "第一層名稱（主分類按鈕）*", "text", editing ? editing.layer1 : "")}
           ${l1List.length ? `<div class="chip-row">${l1List.map(x => `<span class="chip" onclick="document.getElementById('sv-l1').value=decodeURIComponent('${encodeURIComponent(x)}')">${esc(x)}</span>`).join("")}</div>` : ""}
 
           ${jellyField("sv-l2", "第二層名稱（細項按鈕）*", "text", editing ? editing.layer2 : "")}
           ${jellyTextarea("sv-content", "第三層：備註說明內容", editing ? editing.content : "", 5)}
+
+          <div style="margin:4px 0 12px 0;">
+            <label class="btn-outline-blue" style="display:inline-block; cursor:pointer;">
+              ＋ 選擇或拍攝照片（可多張）
+              <input type="file" id="sv-files" accept="image/*" multiple style="display:none;" onchange="onSelectServicePhotos(this)">
+            </label>
+            <div class="svc-photos" id="sv-photo-preview"></div>
+          </div>
+
           <div style="display:flex; gap:8px;">
             <button class="btn" onclick="saveService()">${editing ? "儲存修改" : "新增服務"}</button>
-            ${editing ? `<button class="btn-outline" onclick="editingServiceId=null; renderServiceAdmin();">取消</button>` : ""}
+            ${editing ? `<button class="btn-outline" onclick="editingServiceId=null; resetServicePhotoState(); renderServiceAdmin();">取消</button>` : ""}
           </div>
         </div>
         <h3>現有項目列表（共 ${services.length} 筆）</h3>
         ${services.length ? services.map(s => `
           <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div style="flex:1; min-width:0;">
-              <div style="font-weight:700; color:#0D47A1;">${esc(s.layer1)} ＞ ${esc(s.layer2)}</div>
+              <div style="font-weight:700; color:#0D47A1;">${esc(s.layer1)} ＞ ${esc(s.layer2)}${(s.images && s.images.length) ? ` <span class="sub">📷${s.images.length}</span>` : ""}</div>
               <div class="sub" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.content)}</div>
             </div>
             <div style="display:flex; gap:6px;">
@@ -1046,10 +1162,15 @@
               <button class="btn-outline" onclick="deleteService('${s.service_id}')">刪除</button>
             </div>
           </div>`).join("") : `<div class="glass-card">尚無服務注意事項。</div>`}`;
+      renderServicePhotoPreviews();
     }
 
     function startEditService(id) {
+      const target = services.find(s => s.service_id === id);
       editingServiceId = id;
+      existingPhotoIds = target && Array.isArray(target.images) ? [...target.images] : [];
+      removedPhotoIds = [];
+      pendingPhotos = [];
       currentPage = "serviceAdmin";
       renderServiceAdmin();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1061,25 +1182,41 @@
       const content = document.getElementById("sv-content").value.trim();
       if (!layer1 || !layer2) return showToast("第一層與第二層名稱皆為必填");
 
+      // 先逐張上傳新選的照片至 Google Drive「台南區資訊園地照片」
+      const uploadedIds = [];
+      for (let i = 0; i < pendingPhotos.length; i++) {
+        const up = await callGas(
+          { action: "uploadServicePhoto", name: pendingPhotos[i].name, dataUrl: pendingPhotos[i].dataUrl, role: currentUser.role },
+          `上傳照片中 (${i + 1}/${pendingPhotos.length})...`
+        );
+        if (up.status !== "ok") {
+          return showToast(up.message || "照片上傳失敗");
+        }
+        uploadedIds.push(up.file_id);
+      }
+
+      const finalImages = [...existingPhotoIds, ...uploadedIds];
       const payload = editingServiceId
-        ? { action: "updateService", service_id: editingServiceId, layer1, layer2, content, role: currentUser.role }
-        : { action: "addService", layer1, layer2, content, role: currentUser.role };
+        ? { action: "updateService", service_id: editingServiceId, layer1, layer2, content, images: finalImages, removedImages: removedPhotoIds, role: currentUser.role }
+        : { action: "addService", layer1, layer2, content, images: finalImages, role: currentUser.role };
+
       const res = await callGas(payload, editingServiceId ? "更新中..." : "新增中...");
       showToast(res.message);
       if (res.status === "ok") {
         editingServiceId = null;
+        resetServicePhotoState();
         openL1 = layer1;
         loadServices();
       }
     }
 
     async function deleteService(id) {
-      if (!confirm("確定要刪除這筆服務注意事項嗎？")) return;
+      if (!confirm("確定要刪除這筆服務注意事項嗎？（附帶照片也會移至垃圾桶）")) return;
       const res = await callGas({ action: "deleteService", service_id: id, role: currentUser.role }, "刪除中...");
       showToast(res.message);
       if (res.status === "ok") {
         if (openL2 === id) openL2 = null;
-        if (editingServiceId === id) editingServiceId = null;
+        if (editingServiceId === id) { editingServiceId = null; resetServicePhotoState(); }
         loadServices();
       }
     }
@@ -1117,5 +1254,8 @@
 
     render();
   </script>
+  <div class="lightbox" id="lightbox" onclick="this.classList.remove('show')">
+    <img id="lightbox-img" src="" alt="預覽照片">
+  </div>
 </body>
 </html>
