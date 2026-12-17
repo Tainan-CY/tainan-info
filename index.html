@@ -563,6 +563,7 @@
     }
 
     async function deleteCourse(course_id) {
+	if (!confirm("確定要刪除這門課程嗎？")) return;
       const res = await callGas({ action: "deleteCourse", course_id, role: currentUser.role }, "刪除課程中...");
       showToast(res.message);
       if (res.status === "ok") loadCourses();
@@ -689,6 +690,7 @@
 
     async function deleteMyReport() {
       const submitter = (document.getElementById("r-submitter")?.value || currentUser.name).trim();
+      if (!confirm(`確定要刪除「${submitter}」的這筆回報嗎？`)) return;
       const res = await callGas({
         action: "deleteReport",
         course_id: selectedCourse.course_id,
@@ -702,6 +704,17 @@
         toggleReportNote(false);
         loadReports();
       }
+    }
+	
+	async function adminDeleteReport(report_id, submitter) {
+      if (!confirm(`確定要刪除「${submitter}」的這筆回報嗎？`)) return;
+      const res = await callGas({
+        action: "deleteReport",
+        report_id,
+        role: currentUser.role
+      }, "刪除回報中...");
+      showToast(res.message);
+      if (res.status === "ok") loadReports();
     }
 
     function renderCreate() {
@@ -795,6 +808,7 @@
     }
 
     async function reviewApp(app_id, action) {
+      if (action === "deleteApplication" && !confirm("確定要刪除這筆帳號申請嗎？")) return;
       const res = await callGas({ action, app_id, role: currentUser.role }, "處理審核中...");
       showToast(res.message);
       if (res.status === "ok") loadApplications();
@@ -1130,6 +1144,7 @@
       if (res.status === "ok") { guardTab = "list"; loadGuardLogs(); }
     }
     async function delGuard(guard_id) {
+      if (!confirm("確定要刪除這筆守壇登記嗎？")) return;
       const res = await callGas({ action: "deleteGuardLog", guard_id, name: currentUser.name, creator: currentUser.username, role: currentUser.role }, "刪除登記中...");
       showToast(res.message);
       if (res.status === "ok") loadGuardLogs();
@@ -1229,6 +1244,7 @@
     }
 
     function removeExistingPhoto(idx) {
+      if (!confirm("確定要移除這張已上傳的照片嗎？（按「儲存修改」後會同步移至垃圾桶）")) return;
       const [removed] = existingPhotoIds.splice(idx, 1);
       if (removed) removedPhotoIds.push(removed);
       renderServicePhotoPreviews();
