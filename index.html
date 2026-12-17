@@ -10,6 +10,10 @@
   <link id="apple-icon" rel="apple-touch-icon">
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    html, body {
+      overscroll-behavior-y: contain;
+      overscroll-behavior-x: none;
+    }
     body {
       margin: 0; min-height: 100vh; color: #1e293b;
       background: linear-gradient(180deg, #90CAF9 0%, #D6EEFF 55%, #F2FAFF 100%);
@@ -30,7 +34,7 @@
     }
     .menu-btn { background: none; border: none; font-size: 22px; cursor: pointer; padding: 4px 8px; color: #0D47A1; }
     .topbar-title { font-size: 19px; font-weight: 700; color: #0D47A1; }
-    .content { padding: 16px; flex: 1; }
+    .content { padding: 12px 10px; flex: 1; }
 
     .glass-card {
       background: rgba(255,255,255,0.48); backdrop-filter: blur(12px);
@@ -40,22 +44,27 @@
     .glass-card.clickable { cursor: pointer; transition: transform 0.2s; }
     .glass-card.clickable:active { transform: scale(0.98); }
 
-    /* 果凍式浮動標籤輸入框（點進去標籤跑到左上角） */
+    /* 果凍式浮動標籤輸入框 */
     .jelly-field { position: relative; margin-bottom: 12px; }
-    .jelly-field input {
+    .jelly-field input, .jelly-field textarea {
       width: 100%; padding: 15px 18px 11px 18px; font-size: 15px;
       border-radius: 24px; border: 1.5px solid rgba(255,255,255,0.9);
-      background: rgba(255,255,255,0.58); outline: none;
+      background: rgba(255,255,255,0.58); outline: none; resize: vertical;
       transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.25s, border-color 0.25s;
     }
-    .jelly-field input:focus { transform: scale(1.02); background: rgba(255,255,255,0.88); border-color: #1E88E5; }
+    .jelly-field input:focus, .jelly-field textarea:focus {
+      transform: scale(1.02); background: rgba(255,255,255,0.88); border-color: #1E88E5;
+    }
     .jelly-field label {
       position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
       font-size: 15px; color: #546E7A; pointer-events: none;
       transition: all 0.2s ease; padding: 0 6px; border-radius: 6px;
     }
+    .jelly-field.is-textarea label { top: 24px; }
     .jelly-field input:focus + label,
-    .jelly-field input:not(:placeholder-shown) + label {
+    .jelly-field input:not(:placeholder-shown) + label,
+    .jelly-field textarea:focus + label,
+    .jelly-field textarea:not(:placeholder-shown) + label {
       top: 0; left: 16px; transform: translateY(-50%) scale(0.82);
       color: #1565C0; font-weight: 700; background: rgba(255,255,255,0.92);
     }
@@ -78,8 +87,12 @@
     .btn:disabled { opacity: 0.65; cursor: not-allowed; }
     .btn:active:not(:disabled) { transform: scale(0.97); }
     .btn-outline {
-      padding: 10px 16px; border-radius: 20px; border: 1.5px solid #C62828;
+      padding: 8px 14px; border-radius: 20px; border: 1.5px solid #C62828;
       background: rgba(255,255,255,0.6); color: #C62828; font-weight: 700; cursor: pointer;
+    }
+    .btn-outline-blue {
+      padding: 8px 14px; border-radius: 20px; border: 1.5px solid #1565C0;
+      background: rgba(255,255,255,0.6); color: #1565C0; font-weight: 700; cursor: pointer;
     }
     .btn-small { padding: 8px 14px; border-radius: 16px; border: none; background: #1976D2; color: #fff; font-weight: 600; cursor: pointer; }
     .btn-text { background: none; border: none; color: #1565C0; font-weight: 600; cursor: pointer; padding: 6px; }
@@ -91,10 +104,44 @@
       position: fixed; top: 0; right: 0; bottom: 0; width: 270px; z-index: 30;
       background: #EAF6FF; padding: 20px 14px; box-shadow: -4px 0 20px rgba(0,0,0,0.12);
       transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-y: auto;
     }
     .drawer.open { transform: translateX(0); }
     .drawer-item { padding: 12px 16px; border-radius: 20px; margin-bottom: 6px; cursor: pointer; font-weight: 600; color: #1e293b; }
     .drawer-item.active { background: #BBDEFB; color: #0D47A1; }
+
+    /* 服務注意事項三層摺疊按鈕 */
+    .svc-l1-btn {
+      width: 100%; text-align: left; padding: 14px 18px; border-radius: 18px;
+      border: 1.5px solid rgba(255,255,255,0.9); background: rgba(25,118,210,0.85); color: #fff;
+      font-size: 16px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; box-shadow: 0 3px 10px rgba(13,71,161,0.12);
+    }
+    .svc-l1-btn.open { background: #0D47A1; }
+    .svc-l2-btn {
+      width: 100%; text-align: left; padding: 11px 16px; border-radius: 16px;
+      border: 1.5px solid rgba(255,255,255,0.9); background: rgba(255,255,255,0.7); color: #0D47A1;
+      font-size: 15px; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      margin: 6px 0 6px 0;
+    }
+    .svc-l2-btn.open { background: rgba(187,222,251,0.85); }
+    .svc-l3-btn {
+      width: 100%; text-align: left; padding: 10px 14px; border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.85); background: rgba(255,255,255,0.52); color: #1A237E;
+      font-size: 14px; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      margin: 5px 0 0 0;
+    }
+    .svc-l3-body {
+      padding: 12px 14px; margin: 4px 0 6px 0; border-radius: 14px;
+      background: rgba(255,255,255,0.78); border: 1px solid rgba(255,255,255,0.9);
+      white-space: pre-wrap; line-height: 1.6; font-size: 14px; color: #1e293b;
+    }
+    .svc-indent { padding-left: 12px; border-left: 3px solid rgba(25,118,210,0.3); margin: 4px 0 10px 8px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px 4px; }
+    .chip {
+      padding: 5px 12px; border-radius: 16px; font-size: 12px; font-weight: 600;
+      background: rgba(255,255,255,0.72); border: 1px solid #90CAF9; color: #0D47A1; cursor: pointer;
+    }
 
     .grid-row { display: flex; align-items: center; gap: 6px; }
     .col-name { flex: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -151,7 +198,7 @@
   <div class="loader-overlay" id="loader">
     <div class="loader-box">
       <div class="spinner"></div>
-      <div id="loader-text">連線處理中，請稍候...</div>
+      <div id="loader-text">資料處理中，請稍候...</div>
     </div>
   </div>
 
@@ -165,6 +212,10 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    // ★ 請將這裡換成你在 Google Apps Script 部署拿到的網址
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwtDqUaS2qMCdSSq_S5Sb-3W877FY9H7CuNDOyQbKHabA2YrN8x6sgRunFP43sSIYno/exec";
+
+    // 黃底「忠義」桌面捷徑圖示
     (function generateYellowIcon() {
       const cv = document.createElement("canvas");
       cv.width = 180; cv.height = 180;
@@ -188,96 +239,33 @@
     let selectedCourse = null;
     let createFields = ["乾道", "坤道"];
 
+    // 紀念日狀態
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth() + 1;
     let selectedCalDate = new Date().toISOString().slice(0, 10);
     let memorials = [];
+    let editingMemoId = null;
 
-	let guardTab = "list";
+    // 守壇狀態
+    let guardTab = "list";
     let guardLogs = [];
-    let guardStartOffset = -1; // 預設從「昨天」(-1) 開始往後顯示 7 天
+    let guardStartOffset = -1;
 
-    function toYmd(d) {
-      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    }
+    // 服務注意事項狀態（預設全部收合）
+    let services = [];
+    let openL1 = null;
+    let openL2 = null;
+    let openL3 = null;
+    let editingServiceId = null;
 
-    async function loadGuardLogs() {
-      const res = await callGas({ action: "getGuardLogs" }, "讀取守壇排班...");
-      if (res.status === "ok") { guardLogs = res.logs || []; renderGuard(); }
-    }
-
-    function shiftGuardDays(delta) {
-      guardStartOffset += delta;
-      renderGuard();
-    }
-
-    function renderGuard() {
-      const today = toYmd(new Date());
-      let body = "";
-      if (guardTab === "register") {
-        body = `
-          <div class="glass-card">
-            <h3>守壇登記登錄</h3>
-            <div class="sub" style="margin-bottom:6px;">選擇日期：</div>
-            <input id="g-date" type="date" value="${today}" class="jelly-input">
-            <select id="g-shift" class="jelly-input">
-              <option value="晚上至隔天早上">晚上至隔天早上</option>
-              <option value="白天">白天</option>
-            </select>
-            ${jellyField("g-name", "守壇人員")}
-            ${jellyField("g-unit", "所屬單位", "text", currentUser.unit)}
-            ${jellyField("g-note", "備註（選填）")}
-            <button class="btn" onclick="submitGuard()">送出登記</button>
-          </div>`;
-      } else {
-        const startDate = new Date();
-        startDate.setDate(startDate.getDate() + guardStartOffset);
-        const endDate = new Date(startDate);
-        endDate.setDate(endDate.getDate() + 6);
-
-        const startStr = toYmd(startDate);
-        const endStr = toYmd(endDate);
-        const rangeLabel = `${startDate.getMonth() + 1}/${startDate.getDate()} ～ ${endDate.getMonth() + 1}/${endDate.getDate()}`;
-
-        const filtered = guardLogs
-          .filter(g => g.date >= startStr && g.date <= endStr)
-          .sort((a, b) => a.date.localeCompare(b.date));
-
-        const navBar = `
-          <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px;">
-            <button class="btn-small" onclick="shiftGuardDays(-7)">◀ 前7天</button>
-            <div style="font-weight:700; color:#0D47A1;">${rangeLabel}</div>
-            <button class="btn-small" onclick="shiftGuardDays(7)">後7天 ▶</button>
-          </div>`;
-
-        const cards = filtered.length ? filtered.map(g => {
-          const canDel = currentUser.role === "admin" || g.name === currentUser.name || g.creator === currentUser.username;
-          return `
-            <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <div style="font-weight:700; color:#0D47A1;">${esc(g.rocDate)} ｜ ${esc(g.shift)}</div>
-                <div style="font-weight:600; margin-top:2px;">${esc(g.name)}（${esc(g.unit)}）</div>
-                ${g.note ? `<div class="sub">備註：${esc(g.note)}</div>` : ""}
-              </div>
-              ${canDel ? `<button class="btn-outline" style="padding:6px 12px;" onclick="delGuard('${g.guard_id}')">刪除</button>` : ""}
-            </div>`;
-        }).join("") : `<div class="glass-card">此 7 天區間尚無守壇登記紀錄。</div>`;
-
-        body = navBar + cards;
-      }
-
-      document.getElementById("app").innerHTML = `
-        <div class="tab-bar">
-          <button class="tab-btn ${guardTab==='register'?'active':''}" onclick="guardTab='register'; renderGuard();">我要登記</button>
-          <button class="tab-btn ${guardTab==='list'?'active':''}" onclick="guardTab='list'; loadGuardLogs();">排班總覽</button>
-        </div>
-        ${body}`;
-    }
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
     function jellyField(id, label, type = "text", value = "") {
       return `<div class="jelly-field"><input id="${id}" type="${type}" placeholder=" " value="${esc(value)}"><label for="${id}">${esc(label)}</label></div>`;
+    }
+    function jellyTextarea(id, label, value = "", rows = 4) {
+      return `<div class="jelly-field is-textarea"><textarea id="${id}" rows="${rows}" placeholder=" ">${esc(value)}</textarea><label for="${id}">${esc(label)}</label></div>`;
     }
     function showToast(msg) {
       const t = document.getElementById("toast");
@@ -285,27 +273,24 @@
       setTimeout(() => { t.style.display = "none"; }, 2600);
     }
 
-	   // ★ 換成你在 Apps Script 部署拿到的網址
-	const GAS_URL = "https://script.google.com/macros/s/AKfycbybmmdkey9dlsVUYeYDrcqYBrhRIE4uez3mllIIz09AFsCyxl-ujVqD23FIqZVvQT44/exec";
-
-	let activeCalls = 0;
-	async function callGas(payload, loadingText) {
-	  activeCalls++;
-	  document.getElementById("loader-text").textContent = loadingText || "資料處理中，請稍候...";
-	  document.getElementById("loader").classList.add("show");
-	  try {
-		const res = await fetch(GAS_URL, {
-		  method: "POST",
-		  body: JSON.stringify(payload)
-		});
-		return await res.json();
-	  } catch (err) {
-		return { status: "error", message: "連線異常：" + err.message };
-	  } finally {
-		activeCalls = Math.max(0, activeCalls - 1);
-		if (activeCalls === 0) document.getElementById("loader").classList.remove("show");
-	  }
-	}
+    let activeCalls = 0;
+    async function callGas(payload, loadingText) {
+      activeCalls++;
+      document.getElementById("loader-text").textContent = loadingText || "資料處理中，請稍候...";
+      document.getElementById("loader").classList.add("show");
+      try {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        return await res.json();
+      } catch (err) {
+        return { status: "error", message: "連線異常：" + err.message };
+      } finally {
+        activeCalls = Math.max(0, activeCalls - 1);
+        if (activeCalls === 0) document.getElementById("loader").classList.remove("show");
+      }
+    }
 
     function toggleDrawer(open) {
       document.getElementById("drawer").classList.toggle("open", open);
@@ -316,16 +301,20 @@
       if (!currentUser) return;
       const isAdmin = currentUser.role === "admin";
       document.getElementById("drawer").innerHTML = `
-        <h3 style="padding:0 12px;">台南區資訊園地</h3>
+        
         <div class="sub" style="padding:0 12px 12px; border-bottom:1px solid #BBDEFB; margin-bottom:10px;">
           單位：${esc(currentUser.unit)}（${esc(currentUser.name)}）
         </div>
         <div class="drawer-item ${currentPage==='courses'?'active':''}" onclick="goPage('courses')">課程回報列表</div>
         <div class="drawer-item ${currentPage==='memorial'?'active':''}" onclick="goPage('memorial')">紀念日備忘錄</div>
         <div class="drawer-item ${currentPage==='guard'?'active':''}" onclick="goPage('guard')">守壇登記表</div>
+        <div class="drawer-item ${currentPage==='services'?'active':''}" onclick="goPage('services')">服務注意事項</div>
         <div class="drawer-item ${currentPage==='apply'?'active':''}" onclick="goPage('apply')">使用者申請表</div>
         ${isAdmin ? `
+          <div style="border-top:1px solid #BBDEFB; margin:8px 0; padding-top:8px; font-size:12px; color:#546E7A; padding-left:12px;">版主管理功能</div>
           <div class="drawer-item ${currentPage==='create'?'active':''}" onclick="goPage('create')">建立回報課程 (版主)</div>
+          <div class="drawer-item ${currentPage==='memoAdmin'?'active':''}" onclick="editingMemoId=null; goPage('memoAdmin')">新增備忘錄 (版主)</div>
+          <div class="drawer-item ${currentPage==='serviceAdmin'?'active':''}" onclick="editingServiceId=null; goPage('serviceAdmin')">新增服務 (版主)</div>
           <div class="drawer-item ${currentPage==='review'?'active':''}" onclick="goPage('review')">帳號申請審核 (版主)</div>
         ` : ""}
         <div class="drawer-item" onclick="logout()">登出</div>
@@ -336,13 +325,14 @@
       toggleDrawer(false);
       if (!skipHistory && currentPage !== page && currentPage !== "login") pageHistory.push(currentPage);
       currentPage = page;
-	  try { sessionStorage.setItem("tainan_page", page); } catch (e) {}
       selectedCourse = null;
+      try { sessionStorage.setItem("tainan_page", page); } catch (e) {}
       render();
       if (page === "courses") loadCourses();
       if (page === "review") loadApplications();
-      if (page === "memorial") loadMemorials();
+      if (page === "memorial" || page === "memoAdmin") loadMemorials();
       if (page === "guard") loadGuardLogs();
+      if (page === "services" || page === "serviceAdmin") loadServices();
     }
 
     function goBack() {
@@ -369,12 +359,10 @@
       try {
         const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
         if (saved) { saved.autoLogin = false; localStorage.setItem("tainan_auth", JSON.stringify(saved)); }
+        sessionStorage.removeItem("tainan_session");
+        sessionStorage.removeItem("tainan_page");
+        sessionStorage.removeItem("tainan_course");
       } catch (e) {}
-	  try { sessionStorage.removeItem("tainan_session"); 
-	  sessionStorage.removeItem("tainan_page");
-  sessionStorage.removeItem("tainan_course");
-  } catch (e) {}
-	  
       currentUser = null; currentPage = "login"; pageHistory = [];
       render();
     }
@@ -409,7 +397,7 @@
             <p class="sub">以下所有欄位皆為必填，送出後由管理員審核通過即可登入。</p>
             ${jellyField("a-user", "申請帳號 *")}
             ${jellyField("a-pass", "設定密碼 *", "password")}
-			<label class="check-row"><input type="checkbox" id="chk-show-apw" onchange="toggleApplyPw()"> 顯示密碼</label>
+            <label class="check-row"><input type="checkbox" id="chk-show-apw" onchange="toggleApplyPw()"> 顯示密碼</label>
             ${jellyField("a-name", "姓名 *")}
             ${jellyField("a-unit", "所屬單位 *")}
             <button class="btn" onclick="doApply()">送出申請</button>
@@ -424,17 +412,24 @@
         app.innerHTML = `<h3>帳號申請審核</h3><div id="review-list" class="sub">載入中...</div>`;
       } else if (currentPage === "memorial") {
         renderMemorial();
+      } else if (currentPage === "memoAdmin") {
+        renderMemoAdmin();
       } else if (currentPage === "guard") {
         renderGuard();
+      } else if (currentPage === "services") {
+        renderServices();
+      } else if (currentPage === "serviceAdmin") {
+        renderServiceAdmin();
       }
     }
 
     function togglePw() {
       document.getElementById("l-pass").type = document.getElementById("chk-show-pw").checked ? "text" : "password";
     }
-function toggleApplyPw() {
-  document.getElementById("a-pass").type = document.getElementById("chk-show-apw").checked ? "text" : "password";
-}
+    function toggleApplyPw() {
+      document.getElementById("a-pass").type = document.getElementById("chk-show-apw").checked ? "text" : "password";
+    }
+
     async function doLogin() {
       const username = document.getElementById("l-user").value;
       const passwordHash = document.getElementById("l-pass").value;
@@ -444,10 +439,10 @@ function toggleApplyPw() {
         try {
           if (autoLogin) localStorage.setItem("tainan_auth", JSON.stringify({ u: username, p: passwordHash, autoLogin: true }));
           else localStorage.removeItem("tainan_auth");
+          sessionStorage.setItem("tainan_session", JSON.stringify(res.user));
         } catch (e) {}
+        history.pushState({ inApp: true }, "");
         currentUser = res.user;
-		try { sessionStorage.setItem("tainan_session", JSON.stringify(res.user)); } catch (e) {}
-history.pushState({ inApp: true }, "");
         goPage("courses", true);
         toggleDrawer(true);
       } else {
@@ -466,6 +461,7 @@ history.pushState({ inApp: true }, "");
       if (res.status === "ok") { currentPage = currentUser ? "courses" : "login"; render(); if (currentUser) loadCourses(); }
     }
 
+    // --- 課程回報 ---
     async function loadCourses() {
       const res = await callGas({ action: "getCourses" }, "讀取課程列表...");
       if (res.status === "ok") { courses = (res.courses || []).reverse(); renderCourses(); }
@@ -498,10 +494,10 @@ history.pushState({ inApp: true }, "");
       pageHistory.push(currentPage);
       selectedCourse = courses[idx];
       currentPage = "detail";
-	  try {
-  sessionStorage.setItem("tainan_page", "detail");
-  sessionStorage.setItem("tainan_course", JSON.stringify(selectedCourse));
-} catch (e) {}
+      try {
+        sessionStorage.setItem("tainan_page", "detail");
+        sessionStorage.setItem("tainan_course", JSON.stringify(selectedCourse));
+      } catch (e) {}
       render();
       loadReports();
     }
@@ -571,7 +567,7 @@ history.pushState({ inApp: true }, "");
       document.getElementById("app").innerHTML = `
         <div class="glass-card">
           <h3>建立新回報課程</h3>
-          <p class="sub">【自定義欄位說明】下方可自由增減回報欄位，送出後會以 JSON 陣列存進 Google 試算表 Courses 分頁的 fields_json 欄。</p>
+          <p class="sub">【自定義欄位說明】下方可自由增減回報欄位。</p>
           ${jellyField("c-title", "課程名稱")}
           <div class="glass-card" style="padding:10px 14px; background:rgba(255,255,255,0.65);">
             <div class="sub">選擇截止期限：<span id="roc-preview" style="font-weight:700; color:#0D47A1;"></span></div>
@@ -609,6 +605,7 @@ history.pushState({ inApp: true }, "");
       if (res.status === "ok") { createFields = ["乾道", "坤道"]; goPage("courses", true); }
     }
 
+    // --- 帳號審核 ---
     async function loadApplications() {
       const res = await callGas({ action: "getApplications", role: currentUser.role }, "讀取申請名單...");
       const list = (res.applications || []).reverse();
@@ -628,7 +625,8 @@ history.pushState({ inApp: true }, "");
       showToast(res.message); if (res.status === "ok") loadApplications();
     }
 
-	function getLunarInfo(dateObj) {
+    // --- 紀念日備忘錄（農曆 月-日，閏月不顯示） ---
+    function getLunarInfo(dateObj) {
       try {
         const fmt = new Intl.DateTimeFormat("zh-TW-u-ca-chinese", { month: "numeric", day: "numeric" });
         const parts = fmt.formatToParts(dateObj);
@@ -649,13 +647,12 @@ history.pushState({ inApp: true }, "");
           else if (dNum < 30) dayLabel = "廿" + cnNums[dNum - 20];
           else dayLabel = "三十";
         }
-
         return { monthNum: mNum, dayNum: dNum, isLeap, is1: dNum === 1, is15: dNum === 15, text: `${monthLabel}${dayLabel}` };
       } catch (e) {
         return { monthNum: 0, dayNum: 0, isLeap: false, is1: false, is15: false, text: "" };
       }
     }
-   // 依農曆比對紀念日（若為閏月則不顯示）
+
     function getMemorialsForLunar(lunar) {
       if (lunar.isLeap || !lunar.monthNum || !lunar.dayNum) return [];
       return memorials.filter(m => {
@@ -666,7 +663,11 @@ history.pushState({ inApp: true }, "");
 
     async function loadMemorials() {
       const res = await callGas({ action: "getMemorials" }, "讀取紀念日資料...");
-      if (res.status === "ok") { memorials = res.memorials || []; renderMemorial(); }
+      if (res.status === "ok") {
+        memorials = res.memorials || [];
+        if (currentPage === "memorial") renderMemorial();
+        if (currentPage === "memoAdmin") renderMemoAdmin();
+      }
     }
 
     function changeMonth(delta) {
@@ -739,13 +740,149 @@ history.pushState({ inApp: true }, "");
         </div>`;
     }
 
-    // 守壇登記表（時段：晚上至隔天早上、白天；第三格浮動標籤「守壇人員」）
-    async function loadGuardLogs() {
-      const res = await callGas({ action: "getGuardLogs" }, "讀取守壇排班...");
-      if (res.status === "ok") { guardLogs = (res.logs || []).reverse(); renderGuard(); }
+    // --- 新增備忘錄 (版主專用，支援編輯 / 刪除) ---
+    function renderMemoAdmin() {
+      if (currentUser.role !== "admin") {
+        document.getElementById("app").innerHTML = `<div class="glass-card">此功能僅限版主使用。</div>`;
+        return;
+      }
+      const editing = editingMemoId ? memorials.find(m => m.mem_id === editingMemoId) : null;
+      const [em, ed] = editing ? String(editing.date).split(/[-/]/).map(n => parseInt(n, 10)) : [1, 1];
+      const monthOpts = Array.from({length: 12}, (_, i) => `<option value="${i+1}" ${em===i+1?'selected':''}>農曆 ${i+1} 月</option>`).join("");
+      const dayOpts = Array.from({length: 30}, (_, i) => `<option value="${i+1}" ${ed===i+1?'selected':''}>${i+1} 日</option>`).join("");
+
+      const listHtml = memorials.length ? memorials.map(m => `
+        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="flex:1; min-width:0;">
+            <div style="font-weight:700; color:#C62828;">農曆 ${esc(m.date)} ｜ ${esc(m.title)}</div>
+            ${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-outline-blue" onclick="startEditMemo('${m.mem_id}')">編輯</button>
+            <button class="btn-outline" onclick="deleteMemoAdmin('${m.mem_id}')">刪除</button>
+          </div>
+        </div>`).join("") : `<div class="glass-card">目前尚無備忘錄資料。</div>`;
+
+      document.getElementById("app").innerHTML = `
+        <h2>${editing ? "編輯備忘錄 (版主)" : "新增備忘錄 (版主)"}</h2>
+        <div class="glass-card">
+          <div class="sub" style="margin-bottom:6px;">選擇農曆月日（遇到閏月系統會自動略過不顯示）：</div>
+          <div style="display:flex; gap:8px;">
+            <select id="ma-month" class="jelly-input" style="flex:1;">${monthOpts}</select>
+            <select id="ma-day" class="jelly-input" style="flex:1;">${dayOpts}</select>
+          </div>
+          ${jellyField("ma-title", "重要日子名稱 *", "text", editing ? editing.title : "")}
+          ${jellyTextarea("ma-note", "詳細說明（選填）", editing ? editing.note : "", 3)}
+          <div style="display:flex; gap:8px;">
+            <button class="btn" onclick="saveMemoAdmin()">${editing ? "儲存修改" : "新增備忘錄"}</button>
+            ${editing ? `<button class="btn-outline" onclick="editingMemoId=null; renderMemoAdmin();">取消</button>` : ""}
+          </div>
+        </div>
+        <h3>已登錄備忘錄（共 ${memorials.length} 筆）</h3>
+        ${listHtml}`;
     }
 
-   async function submitGuard() {
+    function startEditMemo(mem_id) {
+      editingMemoId = mem_id;
+      renderMemoAdmin();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function saveMemoAdmin() {
+      const m = document.getElementById("ma-month").value;
+      const d = document.getElementById("ma-day").value;
+      const title = document.getElementById("ma-title").value.trim();
+      const note = document.getElementById("ma-note").value.trim();
+      if (!title) return showToast("請填寫重要日子名稱");
+      const dateStr = `${m}-${d}`;
+      const payload = editingMemoId
+        ? { action: "updateMemorial", mem_id: editingMemoId, date: dateStr, title, note, creator: currentUser.name, role: currentUser.role }
+        : { action: "addMemorial", date: dateStr, title, note, creator: currentUser.name, role: currentUser.role };
+      const res = await callGas(payload, editingMemoId ? "更新備忘錄中..." : "新增備忘錄中...");
+      showToast(res.message);
+      if (res.status === "ok") { editingMemoId = null; loadMemorials(); }
+    }
+
+    async function deleteMemoAdmin(mem_id) {
+      if (!confirm("確定要刪除這筆備忘錄嗎？")) return;
+      const res = await callGas({ action: "deleteMemorial", mem_id, role: currentUser.role }, "刪除備忘錄中...");
+      showToast(res.message);
+      if (res.status === "ok") { if (editingMemoId === mem_id) editingMemoId = null; loadMemorials(); }
+    }
+
+    // --- 守壇登記表（預設排班總覽、昨天起 7 天、前/後 7 天） ---
+    function toYmd(d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    async function loadGuardLogs() {
+      const res = await callGas({ action: "getGuardLogs" }, "讀取守壇排班...");
+      if (res.status === "ok") { guardLogs = res.logs || []; renderGuard(); }
+    }
+
+    function shiftGuardDays(delta) { guardStartOffset += delta; renderGuard(); }
+
+    function renderGuard() {
+      const today = toYmd(new Date());
+      let body = "";
+      if (guardTab === "register") {
+        body = `
+          <div class="glass-card">
+            <h3>守壇登記登錄</h3>
+            <div class="sub" style="margin-bottom:6px;">選擇日期：</div>
+            <input id="g-date" type="date" value="${today}" class="jelly-input">
+            <select id="g-shift" class="jelly-input">
+              <option value="晚上至隔天早上">晚上至隔天早上</option>
+              <option value="白天">白天</option>
+            </select>
+            ${jellyField("g-name", "守壇人員")}
+            ${jellyField("g-unit", "所屬單位", "text", currentUser.unit)}
+            ${jellyField("g-note", "備註（選填）")}
+            <button class="btn" onclick="submitGuard()">送出登記</button>
+          </div>`;
+      } else {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() + guardStartOffset);
+        const endDate = new Date(startDate);
+        endDate.setDate(endDate.getDate() + 6);
+
+        const startStr = toYmd(startDate);
+        const endStr = toYmd(endDate);
+        const rangeLabel = `${startDate.getMonth() + 1}/${startDate.getDate()} ～ ${endDate.getMonth() + 1}/${endDate.getDate()}`;
+
+        const filtered = guardLogs.filter(g => g.date >= startStr && g.date <= endStr).sort((a, b) => a.date.localeCompare(b.date));
+
+        const navBar = `
+          <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; padding:10px 14px;">
+            <button class="btn-small" onclick="shiftGuardDays(-7)">◀ 前7天</button>
+            <div style="font-weight:700; color:#0D47A1;">${rangeLabel}</div>
+            <button class="btn-small" onclick="shiftGuardDays(7)">後7天 ▶</button>
+          </div>`;
+
+        const cards = filtered.length ? filtered.map(g => {
+          const canDel = currentUser.role === "admin" || g.name === currentUser.name || g.creator === currentUser.username;
+          return `
+            <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-weight:700; color:#0D47A1;">${esc(g.rocDate)} ｜ ${esc(g.shift)}</div>
+                <div style="font-weight:600; margin-top:2px;">${esc(g.name)}（${esc(g.unit)}）</div>
+                ${g.note ? `<div class="sub">備註：${esc(g.note)}</div>` : ""}
+              </div>
+              ${canDel ? `<button class="btn-outline" style="padding:6px 12px;" onclick="delGuard('${g.guard_id}')">刪除</button>` : ""}
+            </div>`;
+        }).join("") : `<div class="glass-card">此 7 天區間尚無守壇登記紀錄。</div>`;
+        body = navBar + cards;
+      }
+
+      document.getElementById("app").innerHTML = `
+        <div class="tab-bar">
+          <button class="tab-btn ${guardTab==='register'?'active':''}" onclick="guardTab='register'; renderGuard();">我要登記</button>
+          <button class="tab-btn ${guardTab==='list'?'active':''}" onclick="guardTab='list'; loadGuardLogs();">排班總覽</button>
+        </div>
+        ${body}`;
+    }
+
+    async function submitGuard() {
       const date = document.getElementById("g-date").value;
       const shift = document.getElementById("g-shift").value;
       const name = document.getElementById("g-name").value.trim();
@@ -761,37 +898,203 @@ history.pushState({ inApp: true }, "");
       showToast(res.message);
       if (res.status === "ok") loadGuardLogs();
     }
-	
-    render();
-  window.addEventListener("popstate", () => {
-  if (currentUser) {
-    history.pushState({ inApp: true }, "");
-    goBack();
-  }
-});
 
-window.addEventListener("load", () => {
-  try {
-    const sess = JSON.parse(sessionStorage.getItem("tainan_session") || "null");
-   if (sess) {
-      currentUser = sess;
-      history.pushState({ inApp: true }, "");
-      const lastPage = sessionStorage.getItem("tainan_page") || "courses";
-      const lastCourse = JSON.parse(sessionStorage.getItem("tainan_course") || "null");
-      if (lastPage === "detail" && lastCourse) {
-        selectedCourse = lastCourse;
-        currentPage = "detail";
-        render();
-        loadReports();
-      } else {
-        goPage(lastPage, true);
+    // --- 服務注意事項（三層自定義、預設全部收合、依序點開、版主可編輯刪除） ---
+    async function loadServices() {
+      const res = await callGas({ action: "getServices" }, "讀取服務注意事項...");
+      if (res.status === "ok") {
+        services = res.services || [];
+        if (currentPage === "services") renderServices();
+        if (currentPage === "serviceAdmin") renderServiceAdmin();
       }
-      return;
     }
-    const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
-    if (saved && saved.autoLogin && saved.u && saved.p) doLogin();
-  } catch (e) {}
-});
+
+    function toggleL1(key) {
+      if (openL1 === key) { openL1 = null; openL2 = null; openL3 = null; }
+      else { openL1 = key; openL2 = null; openL3 = null; }
+      renderServices();
+    }
+    function toggleL2(key) {
+      if (openL2 === key) { openL2 = null; openL3 = null; }
+      else { openL2 = key; openL3 = null; }
+      renderServices();
+    }
+    function toggleL3(id) {
+      openL3 = (openL3 === id) ? null : id;
+      renderServices();
+    }
+
+    function renderServices() {
+      const isAdmin = currentUser.role === "admin";
+      if (!services.length) {
+        document.getElementById("app").innerHTML = `<h2>服務注意事項</h2><div class="glass-card">目前尚無資料。${isAdmin ? "請從右側選單「新增服務 (版主)」建立。" : ""}</div>`;
+        return;
+      }
+
+      // 整理成三層結構
+      const tree = {};
+      services.forEach(s => {
+        if (!tree[s.layer1]) tree[s.layer1] = {};
+        if (!tree[s.layer1][s.layer2]) tree[s.layer1][s.layer2] = [];
+        tree[s.layer1][s.layer2].push(s);
+      });
+
+      let html = `<h2>服務注意事項</h2><p class="sub" style="margin:0 0 10px 2px;">點擊下方按鈕依序展開注意事項內容：</p>`;
+
+      Object.keys(tree).forEach((l1Name, i1) => {
+        const isOpen1 = (openL1 === l1Name);
+        html += `<button class="svc-l1-btn ${isOpen1?'open':''}" onclick="toggleL1(decodeURIComponent('${encodeURIComponent(l1Name)}'))">
+          <span>${esc(l1Name)}</span><span>${isOpen1 ? '▲' : '▼'}</span>
+        </button>`;
+
+        if (isOpen1) {
+          html += `<div class="svc-indent">`;
+          Object.keys(tree[l1Name]).forEach(l2Name => {
+            const l2Key = l1Name + "||" + l2Name;
+            const isOpen2 = (openL2 === l2Key);
+            html += `<button class="svc-l2-btn ${isOpen2?'open':''}" onclick="toggleL2(decodeURIComponent('${encodeURIComponent(l2Key)}'))">
+              <span>${esc(l2Name)}</span><span>${isOpen2 ? '▲' : '▼'}</span>
+            </button>`;
+
+            if (isOpen2) {
+              html += `<div class="svc-indent">`;
+              tree[l1Name][l2Name].forEach(item => {
+                const isOpen3 = (openL3 === item.service_id);
+                html += `<button class="svc-l3-btn" onclick="toggleL3('${item.service_id}')">
+                  <span>${esc(item.layer3)}</span><span>${isOpen3 ? '▲' : '▼'}</span>
+                </button>`;
+                if (isOpen3) {
+                  html += `<div class="svc-l3-body">${esc(item.content || "（尚無詳細內容）")}`;
+                  if (isAdmin) {
+                    html += `<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px; border-top:1px solid #E2E8F0; padding-top:8px;">
+                      <button class="btn-outline-blue" onclick="startEditService('${item.service_id}')">編輯</button>
+                      <button class="btn-outline" onclick="deleteService('${item.service_id}')">刪除</button>
+                    </div>`;
+                  }
+                  html += `</div>`;
+                }
+              });
+              html += `</div>`;
+            }
+          });
+          html += `</div>`;
+        }
+      });
+
+      document.getElementById("app").innerHTML = html;
+    }
+
+    // --- 新增 / 編輯服務 (版主專用) ---
+    function renderServiceAdmin() {
+      if (currentUser.role !== "admin") {
+        document.getElementById("app").innerHTML = `<div class="glass-card">此功能僅限版主使用。</div>`;
+        return;
+      }
+      const editing = editingServiceId ? services.find(s => s.service_id === editingServiceId) : null;
+      const l1List = [...new Set(services.map(s => s.layer1).filter(Boolean))];
+      const l2List = [...new Set(services.map(s => s.layer2).filter(Boolean))];
+
+      document.getElementById("app").innerHTML = `
+        <h2>${editing ? "編輯服務注意事項 (版主)" : "新增服務 (版主)"}</h2>
+        <div class="glass-card">
+          <p class="sub" style="margin-top:0;">第一、二、三層皆可自行輸入名稱，也可點擊下方已有分類快速帶入。</p>
+          ${jellyField("sv-l1", "第一層名稱（主分類按鈕）*", "text", editing ? editing.layer1 : "")}
+          ${l1List.length ? `<div class="chip-row">${l1List.map(x => `<span class="chip" onclick="document.getElementById('sv-l1').value=decodeURIComponent('${encodeURIComponent(x)}')">${esc(x)}</span>`).join("")}</div>` : ""}
+
+          ${jellyField("sv-l2", "第二層名稱（次分類）*", "text", editing ? editing.layer2 : "")}
+          ${l2List.length ? `<div class="chip-row">${l2List.map(x => `<span class="chip" onclick="document.getElementById('sv-l2').value=decodeURIComponent('${encodeURIComponent(x)}')">${esc(x)}</span>`).join("")}</div>` : ""}
+
+          ${jellyField("sv-l3", "第三層名稱（細項標題）*", "text", editing ? editing.layer3 : "")}
+          ${jellyTextarea("sv-content", "注意事項詳細內容", editing ? editing.content : "", 5)}
+          <div style="display:flex; gap:8px;">
+            <button class="btn" onclick="saveService()">${editing ? "儲存修改" : "新增服務"}</button>
+            ${editing ? `<button class="btn-outline" onclick="editingServiceId=null; renderServiceAdmin();">取消</button>` : ""}
+          </div>
+        </div>
+        <h3>現有項目列表（共 ${services.length} 筆）</h3>
+        ${services.length ? services.map(s => `
+          <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:700; color:#0D47A1;">${esc(s.layer1)} ＞ ${esc(s.layer2)} ＞ ${esc(s.layer3)}</div>
+              <div class="sub" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.content)}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-outline-blue" onclick="startEditService('${s.service_id}')">編輯</button>
+              <button class="btn-outline" onclick="deleteService('${s.service_id}')">刪除</button>
+            </div>
+          </div>`).join("") : `<div class="glass-card">尚無服務注意事項。</div>`}`;
+    }
+
+    function startEditService(id) {
+      editingServiceId = id;
+      currentPage = "serviceAdmin";
+      renderServiceAdmin();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function saveService() {
+      const layer1 = document.getElementById("sv-l1").value.trim();
+      const layer2 = document.getElementById("sv-l2").value.trim();
+      const layer3 = document.getElementById("sv-l3").value.trim();
+      const content = document.getElementById("sv-content").value.trim();
+      if (!layer1 || !layer2 || !layer3) return showToast("第一、二、三層名稱皆為必填");
+
+      const payload = editingServiceId
+        ? { action: "updateService", service_id: editingServiceId, layer1, layer2, layer3, content, role: currentUser.role }
+        : { action: "addService", layer1, layer2, layer3, content, role: currentUser.role };
+      const res = await callGas(payload, editingServiceId ? "更新中..." : "新增中...");
+      showToast(res.message);
+      if (res.status === "ok") {
+        editingServiceId = null;
+        openL1 = layer1;
+        openL2 = layer1 + "||" + layer2;
+        loadServices();
+      }
+    }
+
+    async function deleteService(id) {
+      if (!confirm("確定要刪除這筆服務注意事項嗎？")) return;
+      const res = await callGas({ action: "deleteService", service_id: id, role: currentUser.role }, "刪除中...");
+      showToast(res.message);
+      if (res.status === "ok") {
+        if (openL3 === id) openL3 = null;
+        if (editingServiceId === id) editingServiceId = null;
+        loadServices();
+      }
+    }
+
+    // --- 瀏覽器上一頁與重整記憶 ---
+    window.addEventListener("popstate", () => {
+      if (currentUser) {
+        history.pushState({ inApp: true }, "");
+        goBack();
+      }
+    });
+
+    window.addEventListener("load", () => {
+      try {
+        const sess = JSON.parse(sessionStorage.getItem("tainan_session") || "null");
+        if (sess) {
+          currentUser = sess;
+          history.pushState({ inApp: true }, "");
+          const lastPage = sessionStorage.getItem("tainan_page") || "courses";
+          const lastCourse = JSON.parse(sessionStorage.getItem("tainan_course") || "null");
+          if (lastPage === "detail" && lastCourse) {
+            selectedCourse = lastCourse;
+            currentPage = "detail";
+            render();
+            loadReports();
+          } else {
+            goPage(lastPage, true);
+          }
+          return;
+        }
+        const saved = JSON.parse(localStorage.getItem("tainan_auth") || "null");
+        if (saved && saved.autoLogin && saved.u && saved.p) doLogin();
+      } catch (e) {}
+    });
+
+    render();
   </script>
 </body>
 </html>
