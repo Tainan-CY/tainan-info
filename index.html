@@ -245,6 +245,7 @@
     let selectedCalDate = new Date().toISOString().slice(0, 10);
     let memorials = [];
     let editingMemoId = null;
+	let memoFormType = "lunar"; // lunar | solar
 
     // 守壇狀態
     let guardTab = "list";
@@ -653,9 +654,13 @@
       }
     }
 
-    function getMemorialsForLunar(lunar) {
-      if (lunar.isLeap || !lunar.monthNum || !lunar.dayNum) return [];
+// 依國曆日期 + 農曆同時比對（國曆只比對當年當日；農曆每年循環且跳過閏月）
+    function getMemorialsForDate(dateStr, lunar) {
       return memorials.filter(m => {
+        if (m.calendar_type === "solar") {
+          return String(m.date).trim() === dateStr;
+        }
+        if (lunar.isLeap || !lunar.monthNum || !lunar.dayNum) return false;
         const parts = String(m.date || "").split(/[-/]/).map(n => parseInt(n, 10));
         return parts.length >= 2 && parts[0] === lunar.monthNum && parts[1] === lunar.dayNum;
       });
@@ -687,8 +692,14 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const dateStr = `${calYear}-${String(calMonth).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
         const lunar = getLunarInfo(new Date(calYear, calMonth - 1, d));
-        const dayHits = getMemorialsForLunar(lunar);
-        dayHits.forEach(m => monthMems.push({ solar: `${calMonth}/${d}`, lunarText: lunar.text, title: m.title, note: m.note }));
+        const dayHits = getMemorialsForDate(dateStr, lunar);
+        dayHits.forEach(m => monthMems.push({
+          solar: `${calMonth}/${d}`,
+          lunarText: lunar.text,
+          typeLabel: m.calendar_type === "solar" ? "國曆" : "農曆每年",
+          title: m.title,
+          note: m.note
+        }));
 
         const isSel = selectedCalDate === dateStr;
         cells += `
@@ -703,7 +714,7 @@
 
       const [sy, sm, sd] = selectedCalDate.split("-").map(Number);
       const selLunar = getLunarInfo(new Date(sy, sm - 1, sd));
-      const dayMems = getMemorialsForLunar(selLunar);
+      const dayMems = getMemorialsForDate(selectedCalDate, selLunar);
 
       document.getElementById("app").innerHTML = `
         <h2>紀念日備忘錄</h2>
@@ -725,7 +736,7 @@
           ${selLunar.is15 ? `<div style="color:#1565C0; font-weight:600; margin-bottom:6px;">● 今日為農曆十五</div>` : ""}
           ${dayMems.length ? dayMems.map(m => `
             <div style="padding:8px 0; border-top:1px solid rgba(255,255,255,0.6);">
-              <div style="font-weight:700; color:#C62828;">● ${esc(m.title)}</div>
+              <div style="font-weight:700; color:#C62828;">● [${m.calendar_type === 'solar' ? '國曆' : '農曆每年'}] ${esc(m.title)}</div>
               <div class="sub">${esc(m.note)}</div>
             </div>`).join("") : `<div class="sub">本日無其他重要紀念日。</div>`}
         </div>
@@ -733,44 +744,72 @@
           <h3>本月重要日子一覽</h3>
           ${monthMems.length ? monthMems.map(m => `
             <div style="padding:6px 0; border-top:1px solid rgba(255,255,255,0.5);">
-              <span style="font-weight:700; color:#0D47A1;">${m.solar}（農曆${esc(m.lunarText)}）</span>
+              <span style="font-weight:700; color:#0D47A1;">${m.solar}（${esc(m.typeLabel)}）</span>
               <span style="font-weight:700; color:#C62828;"> ${esc(m.title)}</span>
               ${m.note ? `<span class="sub"> - ${esc(m.note)}</span>` : ""}
             </div>`).join("") : `<div class="sub">本月尚無重要紀念日。</div>`}
         </div>`;
     }
 
-    // --- 新增備忘錄 (版主專用，支援編輯 / 刪除) ---
+    function setMemoFormType(t) {
+      memoFormType = t;
+      renderMemoAdmin();
+    }
+
     function renderMemoAdmin() {
       if (currentUser.role !== "admin") {
         document.getElementById("app").innerHTML = `<div class="glass-card">此功能僅限版主使用。</div>`;
         return;
       }
       const editing = editingMemoId ? memorials.find(m => m.mem_id === editingMemoId) : null;
-      const [em, ed] = editing ? String(editing.date).split(/[-/]/).map(n => parseInt(n, 10)) : [1, 1];
-      const monthOpts = Array.from({length: 12}, (_, i) => `<option value="${i+1}" ${em===i+1?'selected':''}>農曆 ${i+1} 月</option>`).join("");
-      const dayOpts = Array.from({length: 30}, (_, i) => `<option value="${i+1}" ${ed===i+1?'selected':''}>${i+1} 日</option>`).join("");
+      const curType = memoFormType;
+      let dateInputHtml = "";
 
-      const listHtml = memorials.length ? memorials.map(m => `
-        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div style="flex:1; min-width:0;">
-            <div style="font-weight:700; color:#C62828;">農曆 ${esc(m.date)} ｜ ${esc(m.title)}</div>
-            ${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn-outline-blue" onclick="startEditMemo('${m.mem_id}')">編輯</button>
-            <button class="btn-outline" onclick="deleteMemoAdmin('${m.mem_id}')">刪除</button>
-          </div>
-        </div>`).join("") : `<div class="glass-card">目前尚無備忘錄資料。</div>`;
+      if (curType === "lunar") {
+        const [em, ed] = (editing && editing.calendar_type !== "solar") ? String(editing.date).split(/[-/]/).map(n => parseInt(n, 10)) : [1, 1];
+        const monthOpts = Array.from({length: 12}, (_, i) => `<option value="${i+1}" ${em===i+1?'selected':''}>農曆 ${i+1} 月</option>`).join("");
+        const dayOpts = Array.from({length: 30}, (_, i) => `<option value="${i+1}" ${ed===i+1?'selected':''}>${i+1} 日</option>`).join("");
+        dateInputHtml = `
+          <div class="sub" style="margin-bottom:6px;">農曆日期（每年循環，遇到閏月自動不顯示）：</div>
+          <div style="display:flex; gap:8px;">
+            <select id="ma-month" class="jelly-input" style="flex:1;">${monthOpts}</select>
+            <select id="ma-day" class="jelly-input" style="flex:1;">${dayOpts}</select>
+          </div>`;
+      } else {
+        const solarVal = (editing && editing.calendar_type === "solar") ? editing.date : toYmd(new Date());
+        dateInputHtml = `
+          <div class="sub" style="margin-bottom:6px;">國曆日期（單次，僅該年月日顯示）：</div>
+          <input id="ma-solar" type="date" value="${esc(solarVal)}" class="jelly-input">`;
+      }
+
+      const listHtml = memorials.length ? memorials.map(m => {
+        const isSolar = m.calendar_type === "solar";
+        let dateLabel = isSolar ? `國曆 ${m.date}` : `農曆 ${m.date}（每年）`;
+        if (isSolar && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) {
+          const [y, mm, dd] = m.date.split("-").map(Number);
+          dateLabel = `國曆 民國${y - 1911}年${mm}月${dd}日`;
+        }
+        return `
+          <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="flex:1; min-width:0;">
+              <div style="font-weight:700; color:${isSolar ? '#1565C0' : '#C62828'};">${esc(dateLabel)} ｜ ${esc(m.title)}</div>
+              ${m.note ? `<div class="sub">${esc(m.note)}</div>` : ""}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-outline-blue" onclick="startEditMemo('${m.mem_id}')">編輯</button>
+              <button class="btn-outline" onclick="deleteMemoAdmin('${m.mem_id}')">刪除</button>
+            </div>
+          </div>`;
+      }).join("") : `<div class="glass-card">目前尚無備忘錄資料。</div>`;
 
       document.getElementById("app").innerHTML = `
         <h2>${editing ? "編輯備忘錄 (版主)" : "新增備忘錄 (版主)"}</h2>
         <div class="glass-card">
-          <div class="sub" style="margin-bottom:6px;">選擇農曆月日（遇到閏月系統會自動略過不顯示）：</div>
-          <div style="display:flex; gap:8px;">
-            <select id="ma-month" class="jelly-input" style="flex:1;">${monthOpts}</select>
-            <select id="ma-day" class="jelly-input" style="flex:1;">${dayOpts}</select>
+          <div class="tab-bar">
+            <button class="tab-btn ${curType==='lunar'?'active':''}" onclick="setMemoFormType('lunar')">農曆（每年循環）</button>
+            <button class="tab-btn ${curType==='solar'?'active':''}" onclick="setMemoFormType('solar')">國曆（單次）</button>
           </div>
+          ${dateInputHtml}
           ${jellyField("ma-title", "重要日子名稱 *", "text", editing ? editing.title : "")}
           ${jellyTextarea("ma-note", "詳細說明（選填）", editing ? editing.note : "", 3)}
           <div style="display:flex; gap:8px;">
@@ -783,21 +822,28 @@
     }
 
     function startEditMemo(mem_id) {
+      const m = memorials.find(x => x.mem_id === mem_id);
+      if (!m) return;
       editingMemoId = mem_id;
+      memoFormType = m.calendar_type === "solar" ? "solar" : "lunar";
       renderMemoAdmin();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     async function saveMemoAdmin() {
-      const m = document.getElementById("ma-month").value;
-      const d = document.getElementById("ma-day").value;
       const title = document.getElementById("ma-title").value.trim();
       const note = document.getElementById("ma-note").value.trim();
       if (!title) return showToast("請填寫重要日子名稱");
-      const dateStr = `${m}-${d}`;
+      let dateStr = "";
+      if (memoFormType === "lunar") {
+        dateStr = `${document.getElementById("ma-month").value}-${document.getElementById("ma-day").value}`;
+      } else {
+        dateStr = document.getElementById("ma-solar").value;
+        if (!dateStr) return showToast("請選擇國曆日期");
+      }
       const payload = editingMemoId
-        ? { action: "updateMemorial", mem_id: editingMemoId, date: dateStr, title, note, creator: currentUser.name, role: currentUser.role }
-        : { action: "addMemorial", date: dateStr, title, note, creator: currentUser.name, role: currentUser.role };
+        ? { action: "updateMemorial", mem_id: editingMemoId, date: dateStr, title, note, creator: currentUser.name, calendar_type: memoFormType, role: currentUser.role }
+        : { action: "addMemorial", date: dateStr, title, note, creator: currentUser.name, calendar_type: memoFormType, role: currentUser.role };
       const res = await callGas(payload, editingMemoId ? "更新備忘錄中..." : "新增備忘錄中...");
       showToast(res.message);
       if (res.status === "ok") { editingMemoId = null; loadMemorials(); }
