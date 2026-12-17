@@ -464,7 +464,13 @@
       } else if (currentPage === "create") {
         renderCreate();
       } else if (currentPage === "review") {
-        app.innerHTML = `<h3>帳號申請審核</h3><div id="review-list" class="sub">載入中...</div>`;
+        app.innerHTML = `
+          <h2>帳號申請審核 (版主)</h2>
+          <h3>待審核申請</h3>
+          <div id="review-list" class="sub">載入中...</div>
+          <h3 style="margin-top:18px;">目前全部人員</h3>
+          <div id="user-list" class="sub">載入中...</div>`;
+      }
       } else if (currentPage === "memorial") {
         renderMemorial();
       } else if (currentPage === "memoAdmin") {
@@ -661,25 +667,73 @@
     }
 
     // --- 帳號審核 ---
-    async function loadApplications() {
-      const res = await callGas({ action: "getApplications", role: currentUser.role }, "讀取申請名單...");
-      const list = (res.applications || []).reverse();
-      const el = document.getElementById("review-list");
-      if (!list.length) { el.innerHTML = `<div class="glass-card">目前沒有待審核的申請。</div>`; return; }
-      el.innerHTML = list.map(a => `
-        <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center;">
-          <div><div style="font-weight:700; color:#0D47A1;">${esc(a.name)}（${esc(a.unit)}）</div><div class="sub">申請帳號：${esc(a.username)}</div></div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn-small" onclick="reviewApp('${a.app_id}', 'approveApplication')">通過</button>
-            <button class="btn-outline" style="padding:6px 12px;" onclick="reviewApp('${a.app_id}', 'deleteApplication')">刪除</button>
-          </div>
-        </div>`).join("");
-    }
-    async function reviewApp(app_id, action) {
-      const res = await callGas({ action, app_id, role: currentUser.role }, "處理審核中...");
-      showToast(res.message); if (res.status === "ok") loadApplications();
+  async function loadApplications() {
+      const [appRes, userRes] = await Promise.all([
+        callGas({ action: "getApplications", role: currentUser.role }, "讀取人員名單..."),
+        callGas({ action: "getUsers", role: currentUser.role }, "讀取人員名單...")
+      ]);
+
+      const apps = (appRes.applications || []).reverse();
+      const reviewEl = document.getElementById("review-list");
+      if (reviewEl) {
+        reviewEl.innerHTML = apps.length ? apps.map(a => `
+          <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <div style="font-weight:700; color:#0D47A1;">${esc(a.name)}（${esc(a.unit)}）</div>
+              <div class="sub">申請帳號：${esc(a.username)}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-small" onclick="reviewApp('${a.app_id}', 'approveApplication')">通過</button>
+              <button class="btn-outline" style="padding:6px 12px;" onclick="reviewApp('${a.app_id}', 'deleteApplication')">刪除</button>
+            </div>
+          </div>`).join("") : `<div class="glass-card">目前沒有待審核的申請。</div>`;
+      }
+
+      const users = userRes.users || [];
+      const userEl = document.getElementById("user-list");
+      if (userEl) {
+        userEl.innerHTML = users.length ? users.map(u => {
+          const isAdmin = u.role === "admin";
+          const isSelf = u.username === currentUser.username;
+          return `
+            <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div style="flex:1; min-width:0;">
+                <div style="font-weight:700; color:${isAdmin ? '#C62828' : '#0D47A1'};">
+                  ${esc(u.name)}（${esc(u.unit)}）${isAdmin ? ' [管理員]' : ''}${isSelf ? ' (我)' : ''}
+                </div>
+                <div class="sub">帳號：${esc(u.username)}</div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                ${!isAdmin ? `<button class="btn-outline-blue" onclick="changeUserRole('${esc(u.username)}', 'admin')">提升管理員</button>` : ""}
+                ${(isAdmin && !isSelf) ? `<button class="btn-outline-blue" onclick="changeUserRole('${esc(u.username)}', 'user')">降為一般</button>` : ""}
+                ${!isSelf ? `<button class="btn-outline" style="padding:6px 12px;" onclick="deleteUser('${esc(u.username)}')">刪除</button>` : ""}
+              </div>
+            </div>`;
+        }).join("") : `<div class="glass-card">目前沒有人員資料。</div>`;
+      }
     }
 
+    async function reviewApp(app_id, action) {
+      const res = await callGas({ action, app_id, role: currentUser.role }, "處理審核中...");
+      showToast(res.message);
+      if (res.status === "ok") loadApplications();
+    }
+
+    async function changeUserRole(username, newRole) {
+      const msg = newRole === "admin" ? `確定要將 ${username} 提升為管理員嗎？` : `確定要將 ${username} 調整為一般人員嗎？`;
+      if (!confirm(msg)) return;
+      const res = await callGas({ action: "updateUserRole", username, newRole, role: currentUser.role }, "更新權限中...");
+      showToast(res.message);
+      if (res.status === "ok") loadApplications();
+    }
+
+    async function deleteUser(username) {
+      if (!confirm(`確定要刪除帳號「${username}」嗎？`)) return;
+      const res = await callGas({ action: "deleteUser", username, role: currentUser.role }, "刪除帳號中...");
+      showToast(res.message);
+      if (res.status === "ok") loadApplications();
+    }
+	
     // --- 紀念日備忘錄（農曆 月-日，閏月不顯示） ---
     function getLunarInfo(dateObj) {
       try {
@@ -1137,11 +1191,17 @@
           ${jellyField("sv-l2", "第二層名稱（細項按鈕）*", "text", editing ? editing.layer2 : "")}
           ${jellyTextarea("sv-content", "第三層：備註說明內容", editing ? editing.content : "", 5)}
 
-          <div style="margin:4px 0 12px 0;">
-            <label class="btn-outline-blue" style="display:inline-block; cursor:pointer;">
-              ＋ 選擇或拍攝照片（可多張）
-              <input type="file" id="sv-files" accept="image/*" multiple style="display:none;" onchange="onSelectServicePhotos(this)">
-            </label>
+         <div style="margin:4px 0 12px 0;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <label class="btn-outline-blue" style="display:inline-block; cursor:pointer;">
+                📷 直接拍照
+                <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="onSelectServicePhotos(this)">
+              </label>
+              <label class="btn-outline-blue" style="display:inline-block; cursor:pointer;">
+                🖼️ 選相簿（可多張）
+                <input type="file" accept="image/*" multiple style="display:none;" onchange="onSelectServicePhotos(this)">
+              </label>
+            </div>
             <div class="svc-photos" id="sv-photo-preview"></div>
           </div>
 
