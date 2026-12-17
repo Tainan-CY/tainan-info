@@ -221,6 +221,8 @@
     }
     .lightbox.show { display: flex; }
     .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
+	.fields-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .fields-grid .jelly-field { margin-bottom: 0; }
   </style>
 </head>
 <body>
@@ -578,6 +580,15 @@
       loadReports();
     }
 
+    function toggleReportNote(forceShow) {
+      const wrap = document.getElementById("r-note-wrap");
+      const btn = document.getElementById("btn-toggle-note");
+      if (!wrap || !btn) return;
+      const shouldShow = (typeof forceShow === "boolean") ? forceShow : (wrap.style.display === "none");
+      wrap.style.display = shouldShow ? "block" : "none";
+      btn.textContent = shouldShow ? "－隱藏備註" : "＋備註說明";
+    }
+
     function renderDetail() {
       const c = selectedCourse;
       document.getElementById("app").innerHTML = `
@@ -586,8 +597,20 @@
             <h3>${esc(c.title)}</h3>
             <button class="btn-text" onclick="goBack()">← 返回</button>
           </div>
-          <div class="sub" style="margin-bottom:12px;">截止期限：${esc(c.deadline)}</div>
-          <div>${c.fields.map((f, i) => jellyField(`f-${i}`, f)).join("")}</div>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <div style="flex:1;">${jellyField("r-submitter", "建檔人名", "text", currentUser.name)}</div>
+            <div style="flex:1;">${jellyField("r-unit", "所屬單位", "text", currentUser.unit)}</div>
+          </div>
+          <div class="sub" style="margin-bottom:10px;">截止期限：${esc(c.deadline)}</div>
+          <div class="fields-grid">
+            ${c.fields.map((f, i) => jellyField(`f-${i}`, f)).join("")}
+          </div>
+          <div style="margin-bottom:10px;">
+            <button type="button" id="btn-toggle-note" class="btn-outline-blue" onclick="toggleReportNote()">＋備註說明</button>
+            <div id="r-note-wrap" style="display:none; margin-top:8px;">
+              ${jellyTextarea("r-note", "備註說明", "", 2)}
+            </div>
+          </div>
           <div style="display:flex; gap:8px;">
             <button id="btn-submit-report" class="btn" onclick="submitReport()">送出回報</button>
             <button id="btn-delete-report" class="btn-outline" style="display:none;" onclick="deleteMyReport()">刪除</button>
@@ -601,18 +624,34 @@
       const c = selectedCourse;
       const res = await callGas({ action: "getReports", course_id: c.course_id }, "讀取回報結果...");
       const list = (res.reports || []).reverse();
-      const mine = list.find(r => r.submitter === currentUser.name);
+      const targetName = (document.getElementById("r-submitter")?.value || currentUser.name).trim();
+      const mine = list.find(r => r.submitter === targetName);
       const submitBtn = document.getElementById("btn-submit-report");
       const delBtn = document.getElementById("btn-delete-report");
+      const noteEl = document.getElementById("r-note");
+
       if (mine) {
-        submitBtn.textContent = "更新我的回報"; delBtn.style.display = "block";
+        submitBtn.textContent = "更新回報"; delBtn.style.display = "block";
         c.fields.forEach((f, i) => { const el = document.getElementById(`f-${i}`); if (el) el.value = mine.data[f] || ""; });
-      } else { submitBtn.textContent = "送出回報"; delBtn.style.display = "none"; }
+        if (noteEl) noteEl.value = mine.note || "";
+        if (mine.note) toggleReportNote(true);
+      } else {
+        submitBtn.textContent = "送出回報"; delBtn.style.display = "none";
+      }
 
       let html = `<div class="glass-card" style="background:rgba(255,255,255,0.65); padding:12px 14px;"><div class="grid-row" style="font-weight:700;"><div class="col-name">回報人</div>${c.fields.map(f => `<div class="col-val">${esc(f)}</div>`).join("")}</div></div>`;
       list.forEach(r => {
         const isMine = r.submitter === currentUser.name;
-        html += `<div class="glass-card" style="background:rgba(255,255,255,${isMine?'0.6':'0.42'}); padding:12px 14px;"><div class="grid-row"><div class="col-name"><div style="font-weight:600; color:#1A237E;">${esc(r.submitter)}${isMine?' (我)':''}</div><div style="font-size:11px; color:#455A64;">${esc(r.unit)}</div></div>${c.fields.map(f => `<div class="col-val">${esc(r.data[f] || "-")}</div>`).join("")}</div></div>`;
+        html += `<div class="glass-card" style="background:rgba(255,255,255,${isMine?'0.6':'0.42'}); padding:12px 14px;">
+          <div class="grid-row">
+            <div class="col-name">
+              <div style="font-weight:600; color:#1A237E;">${esc(r.submitter)}${isMine?' (我)':''}</div>
+              <div style="font-size:11px; color:#455A64;">${esc(r.unit)}</div>
+            </div>
+            ${c.fields.map(f => `<div class="col-val">${esc(r.data[f] || "-")}</div>`).join("")}
+          </div>
+          ${r.note ? `<div class="sub" style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.6);">備註：${esc(r.note)}</div>` : ""}
+        </div>`;
       });
       if (list.length > 0) {
         html += `<div class="glass-card" style="background:rgba(255,255,255,0.75); padding:12px 14px;"><div class="grid-row" style="font-weight:700;"><div class="col-name" style="color:#0D47A1;">合計</div>${c.fields.map(f => {
@@ -625,17 +664,40 @@
     }
 
     async function submitReport() {
+      const submitter = document.getElementById("r-submitter").value.trim();
+      const unit = document.getElementById("r-unit").value.trim();
+      if (!submitter || !unit) return showToast("建檔人名與單位為必填");
       const data = {};
       selectedCourse.fields.forEach((f, i) => { data[f] = document.getElementById(`f-${i}`).value; });
-      const res = await callGas({ action: "submitReport", course_id: selectedCourse.course_id, unit: currentUser.unit, submitter: currentUser.name, data }, "送出回報中...");
+      const note = (document.getElementById("r-note")?.value || "").trim();
+
+      const res = await callGas({
+        action: "submitReport",
+        course_id: selectedCourse.course_id,
+        unit,
+        submitter,
+        data,
+        note
+      }, "送出回報中...");
       showToast(res.message);
       if (res.status === "ok") loadReports();
     }
 
     async function deleteMyReport() {
-      const res = await callGas({ action: "deleteReport", course_id: selectedCourse.course_id, submitter: currentUser.name }, "刪除回報中...");
+      const submitter = (document.getElementById("r-submitter")?.value || currentUser.name).trim();
+      const res = await callGas({
+        action: "deleteReport",
+        course_id: selectedCourse.course_id,
+        submitter
+      }, "刪除回報中...");
       showToast(res.message);
-      if (res.status === "ok") { selectedCourse.fields.forEach((_, i) => document.getElementById(`f-${i}`).value = ""); loadReports(); }
+      if (res.status === "ok") {
+        selectedCourse.fields.forEach((_, i) => document.getElementById(`f-${i}`).value = "");
+        const noteEl = document.getElementById("r-note");
+        if (noteEl) noteEl.value = "";
+        toggleReportNote(false);
+        loadReports();
+      }
     }
 
     function renderCreate() {
