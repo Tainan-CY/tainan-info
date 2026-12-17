@@ -955,18 +955,13 @@
       }
     }
 
-    function toggleL1(key) {
-      if (openL1 === key) { openL1 = null; openL2 = null; openL3 = null; }
-      else { openL1 = key; openL2 = null; openL3 = null; }
+   function toggleL1(key) {
+      if (openL1 === key) { openL1 = null; openL2 = null; }
+      else { openL1 = key; openL2 = null; }
       renderServices();
     }
-    function toggleL2(key) {
-      if (openL2 === key) { openL2 = null; openL3 = null; }
-      else { openL2 = key; openL3 = null; }
-      renderServices();
-    }
-    function toggleL3(id) {
-      openL3 = (openL3 === id) ? null : id;
+    function toggleL2(id) {
+      openL2 = (openL2 === id) ? null : id;
       renderServices();
     }
 
@@ -977,17 +972,15 @@
         return;
       }
 
-      // 整理成三層結構
       const tree = {};
       services.forEach(s => {
-        if (!tree[s.layer1]) tree[s.layer1] = {};
-        if (!tree[s.layer1][s.layer2]) tree[s.layer1][s.layer2] = [];
-        tree[s.layer1][s.layer2].push(s);
+        if (!tree[s.layer1]) tree[s.layer1] = [];
+        tree[s.layer1].push(s);
       });
 
       let html = `<h2>服務注意事項</h2><p class="sub" style="margin:0 0 10px 2px;">點擊下方按鈕依序展開注意事項內容：</p>`;
 
-      Object.keys(tree).forEach((l1Name, i1) => {
+      Object.keys(tree).forEach(l1Name => {
         const isOpen1 = (openL1 === l1Name);
         html += `<button class="svc-l1-btn ${isOpen1?'open':''}" onclick="toggleL1(decodeURIComponent('${encodeURIComponent(l1Name)}'))">
           <span>${esc(l1Name)}</span><span>${isOpen1 ? '▲' : '▼'}</span>
@@ -995,31 +988,20 @@
 
         if (isOpen1) {
           html += `<div class="svc-indent">`;
-          Object.keys(tree[l1Name]).forEach(l2Name => {
-            const l2Key = l1Name + "||" + l2Name;
-            const isOpen2 = (openL2 === l2Key);
-            html += `<button class="svc-l2-btn ${isOpen2?'open':''}" onclick="toggleL2(decodeURIComponent('${encodeURIComponent(l2Key)}'))">
-              <span>${esc(l2Name)}</span><span>${isOpen2 ? '▲' : '▼'}</span>
+          tree[l1Name].forEach(item => {
+            const isOpen2 = (openL2 === item.service_id);
+            html += `<button class="svc-l2-btn ${isOpen2?'open':''}" onclick="toggleL2('${item.service_id}')">
+              <span>${esc(item.layer2)}</span><span>${isOpen2 ? '▲' : '▼'}</span>
             </button>`;
 
             if (isOpen2) {
-              html += `<div class="svc-indent">`;
-              tree[l1Name][l2Name].forEach(item => {
-                const isOpen3 = (openL3 === item.service_id);
-                html += `<button class="svc-l3-btn" onclick="toggleL3('${item.service_id}')">
-                  <span>${esc(item.layer3)}</span><span>${isOpen3 ? '▲' : '▼'}</span>
-                </button>`;
-                if (isOpen3) {
-                  html += `<div class="svc-l3-body">${esc(item.content || "（尚無詳細內容）")}`;
-                  if (isAdmin) {
-                    html += `<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px; border-top:1px solid #E2E8F0; padding-top:8px;">
-                      <button class="btn-outline-blue" onclick="startEditService('${item.service_id}')">編輯</button>
-                      <button class="btn-outline" onclick="deleteService('${item.service_id}')">刪除</button>
-                    </div>`;
-                  }
-                  html += `</div>`;
-                }
-              });
+              html += `<div class="svc-l3-body">${esc(item.content || "（尚無備註說明）")}`;
+              if (isAdmin) {
+                html += `<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:10px; border-top:1px solid #E2E8F0; padding-top:8px;">
+                  <button class="btn-outline-blue" onclick="startEditService('${item.service_id}')">編輯</button>
+                  <button class="btn-outline" onclick="deleteService('${item.service_id}')">刪除</button>
+                </div>`;
+              }
               html += `</div>`;
             }
           });
@@ -1030,7 +1012,6 @@
       document.getElementById("app").innerHTML = html;
     }
 
-    // --- 新增 / 編輯服務 (版主專用) ---
     function renderServiceAdmin() {
       if (currentUser.role !== "admin") {
         document.getElementById("app").innerHTML = `<div class="glass-card">此功能僅限版主使用。</div>`;
@@ -1038,20 +1019,16 @@
       }
       const editing = editingServiceId ? services.find(s => s.service_id === editingServiceId) : null;
       const l1List = [...new Set(services.map(s => s.layer1).filter(Boolean))];
-      const l2List = [...new Set(services.map(s => s.layer2).filter(Boolean))];
 
       document.getElementById("app").innerHTML = `
         <h2>${editing ? "編輯服務注意事項 (版主)" : "新增服務 (版主)"}</h2>
         <div class="glass-card">
-          <p class="sub" style="margin-top:0;">第一、二、三層皆可自行輸入名稱，也可點擊下方已有分類快速帶入。</p>
+          <p class="sub" style="margin-top:0;">第一、二層皆為摺疊按鈕，下方的「備註說明」會作為點擊後展開的第三層內容。</p>
           ${jellyField("sv-l1", "第一層名稱（主分類按鈕）*", "text", editing ? editing.layer1 : "")}
           ${l1List.length ? `<div class="chip-row">${l1List.map(x => `<span class="chip" onclick="document.getElementById('sv-l1').value=decodeURIComponent('${encodeURIComponent(x)}')">${esc(x)}</span>`).join("")}</div>` : ""}
 
-          ${jellyField("sv-l2", "第二層名稱（次分類）*", "text", editing ? editing.layer2 : "")}
-          ${l2List.length ? `<div class="chip-row">${l2List.map(x => `<span class="chip" onclick="document.getElementById('sv-l2').value=decodeURIComponent('${encodeURIComponent(x)}')">${esc(x)}</span>`).join("")}</div>` : ""}
-
-          ${jellyField("sv-l3", "第三層名稱（細項標題）*", "text", editing ? editing.layer3 : "")}
-          ${jellyTextarea("sv-content", "注意事項詳細內容", editing ? editing.content : "", 5)}
+          ${jellyField("sv-l2", "第二層名稱（細項按鈕）*", "text", editing ? editing.layer2 : "")}
+          ${jellyTextarea("sv-content", "第三層：備註說明內容", editing ? editing.content : "", 5)}
           <div style="display:flex; gap:8px;">
             <button class="btn" onclick="saveService()">${editing ? "儲存修改" : "新增服務"}</button>
             ${editing ? `<button class="btn-outline" onclick="editingServiceId=null; renderServiceAdmin();">取消</button>` : ""}
@@ -1061,7 +1038,7 @@
         ${services.length ? services.map(s => `
           <div class="glass-card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div style="flex:1; min-width:0;">
-              <div style="font-weight:700; color:#0D47A1;">${esc(s.layer1)} ＞ ${esc(s.layer2)} ＞ ${esc(s.layer3)}</div>
+              <div style="font-weight:700; color:#0D47A1;">${esc(s.layer1)} ＞ ${esc(s.layer2)}</div>
               <div class="sub" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.content)}</div>
             </div>
             <div style="display:flex; gap:6px;">
@@ -1081,19 +1058,17 @@
     async function saveService() {
       const layer1 = document.getElementById("sv-l1").value.trim();
       const layer2 = document.getElementById("sv-l2").value.trim();
-      const layer3 = document.getElementById("sv-l3").value.trim();
       const content = document.getElementById("sv-content").value.trim();
-      if (!layer1 || !layer2 || !layer3) return showToast("第一、二、三層名稱皆為必填");
+      if (!layer1 || !layer2) return showToast("第一層與第二層名稱皆為必填");
 
       const payload = editingServiceId
-        ? { action: "updateService", service_id: editingServiceId, layer1, layer2, layer3, content, role: currentUser.role }
-        : { action: "addService", layer1, layer2, layer3, content, role: currentUser.role };
+        ? { action: "updateService", service_id: editingServiceId, layer1, layer2, content, role: currentUser.role }
+        : { action: "addService", layer1, layer2, content, role: currentUser.role };
       const res = await callGas(payload, editingServiceId ? "更新中..." : "新增中...");
       showToast(res.message);
       if (res.status === "ok") {
         editingServiceId = null;
         openL1 = layer1;
-        openL2 = layer1 + "||" + layer2;
         loadServices();
       }
     }
@@ -1103,12 +1078,12 @@
       const res = await callGas({ action: "deleteService", service_id: id, role: currentUser.role }, "刪除中...");
       showToast(res.message);
       if (res.status === "ok") {
-        if (openL3 === id) openL3 = null;
+        if (openL2 === id) openL2 = null;
         if (editingServiceId === id) editingServiceId = null;
         loadServices();
       }
     }
-
+	
     // --- 瀏覽器上一頁與重整記憶 ---
     window.addEventListener("popstate", () => {
       if (currentUser) {
