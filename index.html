@@ -640,6 +640,7 @@
       }
 
       let html = `<div class="glass-card" style="background:rgba(255,255,255,0.65); padding:12px 14px;"><div class="grid-row" style="font-weight:700;"><div class="col-name">回報人</div>${c.fields.map(f => `<div class="col-val">${esc(f)}</div>`).join("")}</div></div>`;
+      const isAdmin = currentUser.role === "admin";
       list.forEach(r => {
         const isMine = r.submitter === currentUser.name;
         html += `<div class="glass-card" style="background:rgba(255,255,255,${isMine?'0.6':'0.42'}); padding:12px 14px;">
@@ -651,6 +652,9 @@
             ${c.fields.map(f => `<div class="col-val">${esc(r.data[f] || "-")}</div>`).join("")}
           </div>
           ${r.note ? `<div class="sub" style="margin-top:6px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.6);">備註：${esc(r.note)}</div>` : ""}
+          ${isAdmin ? `<div style="display:flex; justify-content:flex-end; margin-top:4px;">
+            <button class="btn-text" style="color:#C62828; font-size:13px; padding:2px 6px;" onclick="adminDeleteReport('${esc(r.report_id)}', decodeURIComponent('${encodeURIComponent(r.submitter)}'))">刪除</button>
+          </div>` : ""}
         </div>`;
       });
       if (list.length > 0) {
