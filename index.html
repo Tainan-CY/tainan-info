@@ -545,10 +545,13 @@
       if (res.status === "ok") { courses = (res.courses || []).reverse(); renderCourses(); }
     }
 
-    function renderCourses() {
+	function renderCourses() {
       const isAdmin = currentUser.role === "admin";
-      if (!courses.length) { document.getElementById("app").innerHTML = `<div class="glass-card">目前沒有課程。</div>`; return; }
-      document.getElementById("app").innerHTML = courses.map((c, idx) => `
+      if (!courses.length) {
+        document.getElementById("app").innerHTML = `<h2>課程人數回報</h2><div class="glass-card">目前沒有課程。</div>`;
+        return;
+      }
+      document.getElementById("app").innerHTML = `<h2>課程人數回報</h2>` + courses.map((c, idx) => `
         <div class="glass-card clickable" onclick="openCourse(${idx})">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <div>
@@ -1132,7 +1135,7 @@
         ${body}`;
     }
 
-    async function submitGuard() {
+	async function submitGuard() {
       const date = document.getElementById("g-date").value;
       const shift = document.getElementById("g-shift").value;
       const name = document.getElementById("g-name").value.trim();
@@ -1141,8 +1144,21 @@
       if (!date || !name || !unit) return showToast("日期、守壇人員與單位為必填");
       const res = await callGas({ action: "addGuardLog", date, shift, name, unit, note, creator: currentUser.username }, "送出登記中...");
       showToast(res.message);
-      if (res.status === "ok") { guardTab = "list"; loadGuardLogs(); }
+      if (res.status === "ok") {
+        // 若建檔日期不在目前顯示的 7 天內，自動切換到該日期為起點的 7 天頁面
+        const [gy, gm, gd] = date.split("-").map(Number);
+        const target = new Date(gy, gm - 1, gd);
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diffDays = Math.round((target - todayStart) / 86400000);
+        if (diffDays < guardStartOffset || diffDays > guardStartOffset + 6) {
+          guardStartOffset = diffDays;
+        }
+        guardTab = "list";
+        loadGuardLogs();
+      }
     }
+	
     async function delGuard(guard_id) {
       if (!confirm("確定要刪除這筆守壇登記嗎？")) return;
       const res = await callGas({ action: "deleteGuardLog", guard_id, name: currentUser.name, creator: currentUser.username, role: currentUser.role }, "刪除登記中...");
